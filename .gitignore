@@ -6,6 +6,7 @@
 target/
 node_modules/
 .next/
+.vercel/
 test_snapshots/
 circuits/*/target/
 !circuits/*/target/vk
