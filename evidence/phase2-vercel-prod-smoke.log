@@ -1,21 +1,21 @@
 ============================================================
 VeilPay Vercel Production Smoke Test (Zero-Mock Live Proof)
-Timestamp UTC: 2026-12-19T14:44:03.147Z
+Timestamp UTC: 2026-12-19T15:11:07.279Z
 Production URL: https://veilpay-dusky.vercel.app
-Deployment ID:  dpl_G14JzGFG8M8PDZVoEXzx3y2ZSkpA
+Deployment ID:  dpl_6ttFJzTCn4V6TyykHXRHe3jh7ccG
 ============================================================
 
-[1/3] Public HTML Routes
-  GET / -> HTTP 200 (VeilPay=true, bytes=72494)
-  GET /app -> HTTP 200 (VeilPay=true, bytes=41817)
-  GET /proof -> HTTP 200 (VeilPay=true, bytes=60740)
-  GET /tutorial -> HTTP 200 (VeilPay=true, bytes=28349)
+[1/3] Public HTML Routes (SSR Zero-Syncing Check)
+  GET / -> HTTP 200 (VeilPay=true, zeroSyncing=true, lastSynced=true, bytes=84347)
+  GET /app -> HTTP 200 (VeilPay=true, zeroSyncing=true, lastSynced=true, bytes=59219)
+  GET /proof -> HTTP 200 (VeilPay=true, zeroSyncing=true, lastSynced=true, bytes=66315)
+  GET /tutorial -> HTTP 200 (VeilPay=true, zeroSyncing=true, lastSynced=true, bytes=28349)
 
 [2/3] Live Agent JSON Endpoints
-  GET /api/policy-check?amount=2400 -> HTTP 200 allowed=true status=verified ledger=6333559 latency=134ms
-  GET /api/policy-check?amount=50000 -> HTTP 200 allowed=false status=failed ledger=6333559 latency=29ms
-  GET /api/attestation -> HTTP 200 status=verified threshold=6000 periods=[1,2,3] verified_at_ledger=6332358 commitments=3
+  GET /api/policy-check?amount=2400 -> HTTP 200 allowed=true status=verified ledger=6333884 latency=112ms
+  GET /api/policy-check?amount=50000 -> HTTP 200 allowed=false status=failed ledger=6333884 latency=36ms
+  GET /api/attestation -> HTTP 200 status=verified threshold=6000 periods=[1,2,3] verified_at_ledger=6332358 commitments=4
 
 [3/3] Live Serverless UltraHonk Prover (POST /api/prove)
-  POST /api/prove -> HTTP 200 ok=true proofBytesLen=14592 localVerified=true durationMs=9152 publicInputs=7
-  Live IncomeVerifier RPC simulation of Vercel-generated proof -> ok=true latestLedger=6333561 proofBytes=14592
+  POST /api/prove -> HTTP 200 ok=true proofBytesLen=14592 localVerified=true durationMs=6589 publicInputs=7
+  Live IncomeVerifier RPC simulation of Vercel-generated proof -> ok=true latestLedger=6333886 proofBytes=14592
