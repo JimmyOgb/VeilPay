@@ -25,11 +25,11 @@ All contract IDs, transaction hashes, test outputs, and browser QA checks below 
 - `IncomeVerifier::verify_income_proof(..., threshold=8000)` → `HostError: Error(Contract, #3604)` (`InvalidProof`)
 
 ## 3. Rust Workspace Test Suite (`cargo test --workspace`)
-- `income-verifier`: **2 passed, 0 failed**
-- `payroll-policy`: **2 passed, 0 failed**
+- `income-verifier`: **5 passed, 0 failed**
+- `payroll-policy`: **4 passed, 0 failed**
 - `payroll-token`: **2 passed, 0 failed**
-- `treasury-vault`: **2 passed, 0 failed**
-- **Total:** **8 passed, 0 failed**
+- `treasury-vault`: **4 passed, 0 failed**
+- **Total:** **15 passed, 0 failed**
 
 ## 4. Phase 2 Frontend & API Chaos QA Gate (`evidence/phase2-qa-check.log`)
 Automated verification covering:
@@ -59,3 +59,9 @@ See [`evidence/phase2-qa-check.log`](evidence/phase2-qa-check.log) for raw obser
   - Over-cap transfer (`amount = 50,000 > 10,000`): rejected on-chain (`HostError: Error(Auth, InvalidAction)` wrapping `CycleSpendExceeded #3506`).
   - Unlisted attacker (`to = GAAAA...WHF, amount = 100`): rejected on-chain (`HostError: Error(Auth, InvalidAction)` wrapping `RecipientNotAllowed #3505`).
 - **Contract TTL Extensions:** Extended all 7 VeilPay & OpenZeppelin v0.8.0 Testnet contract instances by `518,400` ledgers (~30 days).
+
+## 7. Phase 4 Live Smart Account → `PayrollToken::confidential_transfer` (`evidence/phase4-audit-closure.json`)
+- **Register `EmployerSmartAccount` on `PayrollToken` (Rule #0):** [`647d4cc3ba6f6136dde476ebc4faaaa415b7741d40f809edd0f3955b545d77bc`](https://stellar.expert/explorer/testnet/tx/647d4cc3ba6f6136dde476ebc4faaaa415b7741d40f809edd0f3955b545d77bc) (ledger `#6333767`, `SUCCESS`)
+- **Fund `EmployerSmartAccount` on `PayrollToken` (`5,000` raw units):** [`28d3a08d06efc27226993c158998e615a74a996a0a544aed019e9b6cc7dcec94`](https://stellar.expert/explorer/testnet/tx/28d3a08d06efc27226993c158998e615a74a996a0a544aed019e9b6cc7dcec94) (ledger `#6333768`, `SUCCESS`)
+- **Merge `EmployerSmartAccount` Pending Balance (Rule #0):** [`d83f72ceace2143e1ce1ecd005d4ac905e768b84ae0672b86d05d01e70122dcb`](https://stellar.expert/explorer/testnet/tx/d83f72ceace2143e1ce1ecd005d4ac905e768b84ae0672b86d05d01e70122dcb) (ledger `#6333769`, `SUCCESS`)
+- **Live Delegated `PayrollToken::confidential_transfer(EmployerSmartAccount -> Contractor)` via `__check_auth` → `PayrollPolicy::enforce` (Rule #1) → `PayrollHooks::on_transfer` (Period #4):** [`a152390874e268cbf09fac7f621e2e74dad54a029c816b3dc0c04411fd507a86`](https://stellar.expert/explorer/testnet/tx/a152390874e268cbf09fac7f621e2e74dad54a029c816b3dc0c04411fd507a86) (ledger `#6333770`, `SUCCESS`)

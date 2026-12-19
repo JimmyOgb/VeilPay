@@ -167,3 +167,78 @@ fn adversarial_rejects_unlisted_recipient_and_over_cap_spend() {
         )))
     );
 }
+
+#[test]
+fn adversarial_enforces_exact_boundary_spend_and_rejects_plus_one() {
+    let e = Env::default();
+    e.mock_all_auths();
+    e.ledger().set_sequence_number(300);
+
+    let policy_id = e.register(PayrollPolicy, ());
+    let client = PayrollPolicyClient::new(&e, &policy_id);
+
+    let smart_account = Address::generate(&e);
+    let payroll_token = Address::generate(&e);
+    let emp = Address::generate(&e);
+    let signer = Signer::Delegated(Address::generate(&e));
+    let rule = make_rule(&e, 1, payroll_token.clone());
+
+    client.install(
+        &PayrollPolicyParams {
+            max_cycle_spend: 10_000,
+            cycle_ledgers: 100,
+            allowed_recipients: vec![&e, emp.clone()],
+        },
+        &rule,
+        &smart_account,
+    );
+
+    // Exact cap (10,000 == max_cycle_spend) must succeed
+    assert!(client.can_execute(&smart_account, &1, &emp, &10_000));
+    assert!(!client.can_execute(&smart_account, &1, &emp, &10_001));
+
+    let exact_ctx = make_transfer_ctx(&e, payroll_token.clone(), smart_account.clone(), emp.clone(), 10_000);
+    client.enforce(&exact_ctx, &vec![&e, signer.clone()], &rule, &smart_account);
+    assert_eq!(client.get_remaining_cycle_budget(&smart_account, &1), 0);
+
+    // +1 stroop above cap must fail closed with CycleSpendExceeded
+    let plus_one_ctx = make_transfer_ctx(&e, payroll_token, smart_account.clone(), emp, 1);
+    let res = client.try_enforce(&plus_one_ctx, &vec![&e, signer], &rule, &smart_account);
+    assert_eq!(
+        res,
+        Err(Ok(soroban_sdk::Error::from_contract_error(
+            PayrollPolicyError::CycleSpendExceeded as u32
+        )))
+    );
+}
+
+#[test]
+#[should_panic]
+fn adversarial_rejects_unauthorized_uninstall_of_another_account_rule() {
+    let e = Env::default();
+    e.ledger().set_sequence_number(400);
+
+    let policy_id = e.register(PayrollPolicy, ());
+    let client = PayrollPolicyClient::new(&e, &policy_id);
+
+    let smart_account = Address::generate(&e);
+    let payroll_token = Address::generate(&e);
+    let emp = Address::generate(&e);
+    let rule = make_rule(&e, 1, payroll_token);
+
+    // Install with mocked auth first
+    e.mock_all_auths();
+    client.install(
+        &PayrollPolicyParams {
+            max_cycle_spend: 10_000,
+            cycle_ledgers: 100,
+            allowed_recipients: vec![&e, emp],
+        },
+        &rule,
+        &smart_account,
+    );
+
+    // Clear auths so an unauthorized caller attempting to uninstall smart_account's rule panics
+    e.set_auths(&[]);
+    client.uninstall(&rule, &smart_account);
+}

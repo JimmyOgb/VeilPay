@@ -177,3 +177,144 @@ fn adversarial_rejects_unanchored_receipts_wrong_threshold_and_duplicate_periods
         )))
     );
 }
+
+#[test]
+fn adversarial_rejects_cross_employee_receipt_theft() {
+    let e = Env::default();
+    e.cost_estimate().budget().reset_unlimited();
+
+    let employer = Address::generate(&e);
+    let employee_a = Address::generate(&e);
+    let employee_b = Address::generate(&e);
+
+    let receipt_log_id = e.register(TestReceiptLog, ());
+    let log = TestReceiptLogClient::new(&e, &receipt_log_id);
+
+    // Employee A holds real receipts C0, C1, C2 matching REAL_PROOF
+    for (pid, hex_c) in [(1u32, C0_HEX), (2u32, C1_HEX), (3u32, C2_HEX)] {
+        log.put_receipt(&PayrollReceipt {
+            employer: employer.clone(),
+            employee: employee_a.clone(),
+            period_id: pid,
+            commitment_point: hex_to_bytes64(&e, hex_c),
+            ledger_sequence: 100 + pid,
+        });
+    }
+    // Employee B holds different receipts (e.g., all C0)
+    for pid in 1u32..=3 {
+        log.put_receipt(&PayrollReceipt {
+            employer: employer.clone(),
+            employee: employee_b.clone(),
+            period_id: pid,
+            commitment_point: hex_to_bytes64(&e, C0_HEX),
+            ledger_sequence: 200 + pid,
+        });
+    }
+
+    let verifier_id = e.register(
+        IncomeVerifier,
+        (Bytes::from_slice(&e, REAL_VK), receipt_log_id),
+    );
+    let verifier = IncomeVerifierClient::new(&e, &verifier_id);
+    let proof = Bytes::from_slice(&e, REAL_PROOF);
+
+    // Employee B cannot replay Employee A's valid proof under Employee B's address
+    let res = verifier.try_verify_income_proof(
+        &employee_b,
+        &vec![&e, 1, 2, 3],
+        &6000,
+        &proof,
+    );
+    assert_eq!(
+        res,
+        Err(Ok(soroban_sdk::Error::from_contract_error(
+            IncomeVerifierError::InvalidProof as u32
+        )))
+    );
+}
+
+#[test]
+fn adversarial_rejects_nonexistent_period_id() {
+    let e = Env::default();
+    e.cost_estimate().budget().reset_unlimited();
+
+    let employer = Address::generate(&e);
+    let employee = Address::generate(&e);
+
+    let receipt_log_id = e.register(TestReceiptLog, ());
+    let log = TestReceiptLogClient::new(&e, &receipt_log_id);
+
+    for (pid, hex_c) in [(1u32, C0_HEX), (2u32, C1_HEX), (3u32, C2_HEX)] {
+        log.put_receipt(&PayrollReceipt {
+            employer: employer.clone(),
+            employee: employee.clone(),
+            period_id: pid,
+            commitment_point: hex_to_bytes64(&e, hex_c),
+            ledger_sequence: 100 + pid,
+        });
+    }
+
+    let verifier_id = e.register(
+        IncomeVerifier,
+        (Bytes::from_slice(&e, REAL_VK), receipt_log_id),
+    );
+    let verifier = IncomeVerifierClient::new(&e, &verifier_id);
+    let proof = Bytes::from_slice(&e, REAL_PROOF);
+
+    // Non-existent period 99 must fail closed with ReceiptNotFound
+    let res = verifier.try_verify_income_proof(
+        &employee,
+        &vec![&e, 1, 2, 99],
+        &6000,
+        &proof,
+    );
+    assert_eq!(
+        res,
+        Err(Ok(soroban_sdk::Error::from_contract_error(
+            IncomeVerifierError::ReceiptNotFound as u32
+        )))
+    );
+}
+
+#[test]
+fn adversarial_rejects_mismatched_commitment_ordering() {
+    let e = Env::default();
+    e.cost_estimate().budget().reset_unlimited();
+
+    let employer = Address::generate(&e);
+    let employee = Address::generate(&e);
+
+    let receipt_log_id = e.register(TestReceiptLog, ());
+    let log = TestReceiptLogClient::new(&e, &receipt_log_id);
+
+    for (pid, hex_c) in [(1u32, C0_HEX), (2u32, C1_HEX), (3u32, C2_HEX)] {
+        log.put_receipt(&PayrollReceipt {
+            employer: employer.clone(),
+            employee: employee.clone(),
+            period_id: pid,
+            commitment_point: hex_to_bytes64(&e, hex_c),
+            ledger_sequence: 100 + pid,
+        });
+    }
+
+    let verifier_id = e.register(
+        IncomeVerifier,
+        (Bytes::from_slice(&e, REAL_VK), receipt_log_id),
+    );
+    let verifier = IncomeVerifierClient::new(&e, &verifier_id);
+    let proof = Bytes::from_slice(&e, REAL_PROOF);
+
+    // Permuted public-input order [3, 2, 1] instead of [1, 2, 3] must fail BN254 UltraHonk verification
+    let res = verifier.try_verify_income_proof(
+        &employee,
+        &vec![&e, 3, 2, 1],
+        &6000,
+        &proof,
+    );
+    assert_eq!(
+        res,
+        Err(Ok(soroban_sdk::Error::from_contract_error(
+            IncomeVerifierError::InvalidProof as u32
+        )))
+    );
+}

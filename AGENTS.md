@@ -17,7 +17,7 @@ This repository contains **VeilPay**. All 9 deployed Stellar Testnet contract ID
 
 ## 2. Build, Test & Run Commands
 
-### Run Rust Unit & Adversarial Tests (8 tests)
+### Run Rust Unit & Adversarial Tests (15 tests)
 ```bash
 cargo test --workspace
 ```

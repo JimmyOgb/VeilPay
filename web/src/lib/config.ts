@@ -68,3 +68,8 @@ export function explorerTxUrl(txHash: string): string {
 export function explorerAccountUrl(accountId: string): string {
   return `https://stellar.expert/explorer/testnet/account/${accountId}`;
 }
+
+export function formatUtcTime(isoString: string): string {
+  const m = isoString.match(/T(\d{2}:\d{2}:\d{2})/);
+  return m ? `${m[1]} UTC` : isoString;
+}

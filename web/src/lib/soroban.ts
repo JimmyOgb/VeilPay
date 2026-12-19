@@ -120,10 +120,22 @@ export interface OnChainAttestation {
   verifiedAtLedger: number;
 }
 
+export interface BlendPositionTelemetry {
+  poolId: string;
+  reserveIndex: number;
+  bTokens: string;
+  bRate: string;
+  suppliedPrincipalStroops: string;
+  currentRedeemableStroops: string;
+  accruedYieldStroops: string;
+  utilizationPct: number;
+}
+
 export interface LiveSystemSnapshot {
   fetchedAtUtc: string;
   latestLedger: number;
   vault: VaultTelemetry;
+  blendPosition: BlendPositionTelemetry | null;
   policy: PolicyState;
   employeePeriodCount: number;
   receipts: OnChainReceipt[];
@@ -179,6 +191,8 @@ export async function fetchLiveSystemSnapshot(
     periodCountRes,
     attestationRes,
     vkLenRes,
+    blendReserveRes,
+    blendPosRes,
   ] = await Promise.all([
     simulateReadOnly<bigint>(treasury_vault, "total_deposited"),
     simulateReadOnly<bigint>(treasury_vault, "idle_balance"),
@@ -214,6 +228,17 @@ export async function fetchLiveSystemSnapshot(
       nativeToScVal(BigInt(attestationThreshold), { type: "u64" }),
     ]),
     simulateReadOnly<number>(income_verifier, "vk_len"),
+    simulateReadOnly<{
+      config?: { index?: number };
+      data?: { b_rate?: bigint; b_supply?: bigint; d_supply?: bigint };
+    }>(TESTNET_CONFIG.blend_v2_pool, "get_reserve", [
+      new Address(TESTNET_CONFIG.underlying_asset).toScVal(),
+    ]),
+    simulateReadOnly<{
+      supply?: Record<string, bigint>;
+    }>(TESTNET_CONFIG.blend_v2_pool, "get_positions", [
+      new Address(treasury_vault).toScVal(),
+    ]),
   ]);
 
   if (!totalDepRes.ok || !idleRes.ok || !deployedRes.ok) {
@@ -265,6 +290,35 @@ export async function fetchLiveSystemSnapshot(
     0;
 
   const policyRaw = policyRes.ok ? policyRes.value : undefined;
+  const deployedPrincipalBig = deployedRes.value ?? 0n;
+
+  let blendPosition: BlendPositionTelemetry | null = null;
+  if (blendReserveRes.ok && blendReserveRes.value && blendPosRes.ok && blendPosRes.value) {
+    const reserveIdx = Number(blendReserveRes.value.config?.index ?? 0);
+    const bRate = BigInt(blendReserveRes.value.data?.b_rate ?? 0n);
+    const bSupply = BigInt(blendReserveRes.value.data?.b_supply ?? 0n);
+    const dSupply = BigInt(blendReserveRes.value.data?.d_supply ?? 0n);
+    const supplyMap = blendPosRes.value.supply ?? {};
+    const bTokens = BigInt(
+      supplyMap[String(reserveIdx)] ?? (supplyMap as Record<number, bigint>)[reserveIdx] ?? 0n
+    );
+    const BLEND_RATE_SCALE = 1_000_000_000_000n;
+    const redeemable = bRate > 0n ? (bTokens * bRate) / BLEND_RATE_SCALE : deployedPrincipalBig;
+    const accrued = redeemable > deployedPrincipalBig ? redeemable - deployedPrincipalBig : 0n;
+    const utilPct =
+      bSupply > 0n ? Math.round((Number(dSupply) / Number(bSupply)) * 1000) / 10 : 0;
+
+    blendPosition = {
+      poolId: TESTNET_CONFIG.blend_v2_pool,
+      reserveIndex: reserveIdx,
+      bTokens: bTokens.toString(),
+      bRate: bRate.toString(),
+      suppliedPrincipalStroops: deployedPrincipalBig.toString(),
+      currentRedeemableStroops: redeemable.toString(),
+      accruedYieldStroops: accrued.toString(),
+      utilizationPct: utilPct,
+    };
+  }
 
   return {
     fetchedAtUtc: new Date().toISOString(),
@@ -272,13 +326,14 @@ export async function fetchLiveSystemSnapshot(
     vault: {
       totalDeposited: (totalDepRes.value ?? 0n).toString(),
       idleBalance: (idleRes.value ?? 0n).toString(),
-      deployedPrincipal: (deployedRes.value ?? 0n).toString(),
+      deployedPrincipal: deployedPrincipalBig.toString(),
       realizedYield: (realizedRes.value ?? 0n).toString(),
       yieldPool: poolRes.ok ? (poolRes.value ?? null) : null,
       yieldAdapterLabel: adapterRes.ok ? String(adapterRes.value ?? "") : "blend_v2",
       admin: adminRes.ok ? String(adminRes.value ?? "") : "",
       latestLedger,
     },
+    blendPosition,
     policy: {
       maxCycleSpend: policyRaw ? policyRaw.max_cycle_spend.toString() : "0",
       cycleLedgers: policyRaw ? Number(policyRaw.cycle_ledgers) : 0,

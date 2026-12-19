@@ -1,0 +1,37 @@
+{
+  "network": "testnet",
+  "rpc_url": "https://soroban-testnet.stellar.org",
+  "timestamp_utc": "2026-12-19T15:01:18.930Z",
+  "employer_smart_account": "CCOWUDXJVLNLCGEBDJVKTFH44XJ62SP5LOHOH36LJDY67TNK4QTU7O6N",
+  "payroll_token": "CBWXBEQTH3ZJXVU3F4NVZJKUJKSKYUDNMQ2OIE23KLCJ4ZCXVHPA3LBR",
+  "payroll_policy": "CBPPPF5H74TPYH67562DYMHWFMNYIE7PDWT2X74VGOORCC3CXQV2F2SF",
+  "rule_id": 1,
+  "recipient": "GDUVERX6GQQBYEOKXQK2ZKWX36AJ3FXVRYY35INZIREZUJWGCTLWIA6S",
+  "steps": {
+    "register_smart_account": {
+      "ok": true,
+      "hash": "647d4cc3ba6f6136dde476ebc4faaaa415b7741d40f809edd0f3955b545d77bc",
+      "ledger": 6333767,
+      "status": "SUCCESS"
+    },
+    "fund_smart_account_payroll": {
+      "hash": "28d3a08d06efc27226993c158998e615a74a996a0a544aed019e9b6cc7dcec94",
+      "ledger": 6333768,
+      "status": "SUCCESS"
+    },
+    "merge_smart_account": {
+      "ok": true,
+      "hash": "d83f72ceace2143e1ce1ecd005d4ac905e768b84ae0672b86d05d01e70122dcb",
+      "ledger": 6333769,
+      "status": "SUCCESS"
+    },
+    "confidential_transfer_rule1": {
+      "ok": true,
+      "hash": "a152390874e268cbf09fac7f621e2e74dad54a029c816b3dc0c04411fd507a86",
+      "ledger": 6333770,
+      "status": "SUCCESS"
+    }
+  },
+  "outcome": "success_live_on_testnet",
+  "contractor_period_count_after": 4
+}

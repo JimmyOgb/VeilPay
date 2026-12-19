@@ -158,3 +158,34 @@ fn adversarial_rejects_over_idle_deploy_and_over_total_fund() {
         )))
     );
 }
+
+#[test]
+#[should_panic]
+fn adversarial_rejects_unauthorized_non_admin_deploy_idle_to_yield() {
+    let e = Env::default();
+    e.mock_all_auths();
+
+    let (admin, asset, _pool, _payroll, _vault_id, vault) = setup_vault(&e);
+    StellarAssetClient::new(&e, &asset).mint(&admin, &5_000);
+    vault.deposit_float(&admin, &5_000);
+
+    // Strip admin authorization: non-admin invoking deploy_idle_to_yield must fail auth
+    e.set_auths(&[]);
+    vault.deploy_idle_to_yield(&1_000);
+}
+
+#[test]
+#[should_panic]
+fn adversarial_rejects_unauthorized_non_admin_recall_from_yield() {
+    let e = Env::default();
+    e.mock_all_auths();
+
+    let (admin, asset, _pool, _payroll, _vault_id, vault) = setup_vault(&e);
+    StellarAssetClient::new(&e, &asset).mint(&admin, &5_000);
+    vault.deposit_float(&admin, &5_000);
+    vault.deploy_idle_to_yield(&2_000);
+
+    // Strip admin authorization: non-admin invoking recall_from_yield must fail auth
+    e.set_auths(&[]);
+    vault.recall_from_yield(&1_000);
+}

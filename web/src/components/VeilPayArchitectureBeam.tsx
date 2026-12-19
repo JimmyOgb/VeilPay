@@ -14,12 +14,6 @@ import { AnimatedBeam } from "@/components/magicui/animated-beam";
 import { STROOPS_PER_XLM } from "@/lib/config";
 import type { LiveSystemSnapshot } from "@/lib/soroban";
 
-interface VeilPayArchitectureBeamProps {
-  snapshot: LiveSystemSnapshot | null;
-  loading: boolean;
-  error: string | null;
-}
-
 function stroopsToShortXlm(stroops: string | undefined): string {
   if (!stroops) return "—";
   const val = Number(BigInt(stroops)) / STROOPS_PER_XLM;
@@ -29,16 +23,13 @@ function stroopsToShortXlm(stroops: string | undefined): string {
   })} XLM`;
 }
 
-/**
- * Single showpiece visual on `/`:
- * Hairline SVG architecture beam tracing live Testnet data through
- * TreasuryVault → Blend v2 + PayrollToken (C0, C1, C2) → IncomeVerifier (BN254) → Zero-Wallet Verifier.
- * Desktop uses a 4-column horizontal beam graph; mobile (< md) uses a compact vertical stack
- * with zero horizontal overflow at 390x844.
- */
+interface VeilPayArchitectureBeamProps {
+  snapshot: LiveSystemSnapshot | null;
+  error: string | null;
+}
+
 export function VeilPayArchitectureBeam({
   snapshot,
-  loading,
   error,
 }: VeilPayArchitectureBeamProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -52,33 +43,25 @@ export function VeilPayArchitectureBeam({
     ? stroopsToShortXlm(snapshot.vault.totalDeposited)
     : error
       ? "RPC error"
-      : loading
-        ? "Syncing…"
-        : "—";
+      : "—";
 
   const deployedLabel = snapshot
     ? stroopsToShortXlm(snapshot.vault.deployedPrincipal)
     : error
       ? "RPC error"
-      : loading
-        ? "Syncing…"
-        : "—";
+      : "—";
 
   const receiptsLabel = snapshot
     ? `${snapshot.employeePeriodCount} anchored (C0–C${Math.max(0, snapshot.employeePeriodCount - 1)})`
     : error
       ? "RPC error"
-      : loading
-        ? "Syncing…"
-        : "—";
+      : "—";
 
   const attestationLabel = snapshot?.attestation
     ? `≥ ${Number(snapshot.attestation.threshold).toLocaleString()} · #${snapshot.attestation.verifiedAtLedger}`
     : error
       ? "Fail-closed"
-      : loading
-        ? "Syncing…"
-        : "Unverified";
+      : "Unverified";
 
   return (
     <div className="rounded-md border border-hairline bg-paper-raised">
@@ -88,8 +71,8 @@ export function VeilPayArchitectureBeam({
           {snapshot
             ? `live · soroban-testnet.stellar.org · ledger #${snapshot.latestLedger}`
             : error
-              ? "fail-closed · rpc unavailable"
-              : "syncing · soroban-testnet.stellar.org"}
+              ? "unverified · rpc-error"
+              : "unverified · soroban-testnet.stellar.org"}
         </span>
       </div>
 
