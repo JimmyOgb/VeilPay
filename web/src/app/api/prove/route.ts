@@ -1,3 +1,5 @@
+import os from "node:os";
+import path from "node:path";
 import { NextRequest, NextResponse } from "next/server";
 import { Noir } from "@noir-lang/noir_js";
 import { UltraHonkBackend } from "@aztec/bb.js";
@@ -145,7 +147,8 @@ export async function POST(req: NextRequest) {
     const noir = new Noir(program as any);
     const { witness } = await noir.execute(inputs);
 
-    backend = new UltraHonkBackend(program.bytecode);
+    const crsPath = process.env.BB_CRS_PATH || path.join(os.tmpdir(), ".bb-crs");
+    backend = new UltraHonkBackend(program.bytecode, { crsPath });
     const proofData = await backend.generateProof(witness, { keccak: true });
     const localValid = await backend.verifyProof(proofData, { keccak: true });
     if (!localValid) {

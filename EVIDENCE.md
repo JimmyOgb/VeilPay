@@ -42,3 +42,10 @@ Automated verification covering:
   - Live Testnet RPC rejections in the "Try to Break It" panel (`Error(Contract, #3604)`, `false`, `false`)
 
 See [`evidence/phase2-qa-check.log`](evidence/phase2-qa-check.log) for raw observed output.
+
+## 5. Live Vercel Production Verification (`evidence/phase2-vercel-prod-smoke.log`)
+- **Production URL:** [`https://veilpay-dusky.vercel.app`](https://veilpay-dusky.vercel.app) (`dpl_7nuZbc1sXimxbJT3XhfeAkMjpjrU`, `next@15.5.31`)
+- All 4 public HTML routes (`/`, `/app`, `/proof`, `/tutorial`) returned HTTP `200`.
+- `GET /api/policy-check` returned live `allowed: true` (`2400`, 102ms) and `allowed: false` (`50000`, 31ms) from Stellar Testnet RPC.
+- `GET /api/attestation` returned live `status: "verified"`, `threshold: 6000`, `periods: [1,2,3]`, `verified_at_ledger: 6332358`, and 3 anchored Grumpkin commitments.
+- `POST /api/prove` generated a real **14,592-byte UltraHonk Keccak proof** in **6,579 ms** on Vercel serverless (using writable `/tmp/.bb-crs`), verified `ok=true` against live `IncomeVerifier` on Stellar Testnet RPC (ledger `6332909`).

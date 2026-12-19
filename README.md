@@ -4,7 +4,7 @@
 
 | Field | Value |
 | :--- | :--- |
-| **Live URL** | `[TO VERIFY: deploy via cd web && vercel --prod]` |
+| **Live URL** | [https://veilpay-dusky.vercel.app](https://veilpay-dusky.vercel.app) |
 | **Demo Video URL** | `[TO VERIFY]` |
 | **Network & RPC** | Stellar Testnet (`https://soroban-testnet.stellar.org`, Protocol 30 BN254) |
 | **Verified ZK Attestation Tx** | [`3fae4833...d76b1791`](https://stellar.expert/explorer/testnet/tx/3fae483323a82019366f667ae389bb8c7f2d46629c577d12d91d8e9cd76b1791) |
@@ -55,9 +55,9 @@ cd web && npm install && npm run dev
 
 ### B. Live AI Agent JSON Endpoints (See [`SKILL.md`](SKILL.md))
 ```bash
-curl "http://localhost:3000/api/policy-check?recipient=GDUVERX6GQQBYEOKXQK2ZKWX36AJ3FXVRYY35INZIREZUJWGCTLWIA6S&amount=2400"
-curl "http://localhost:3000/api/policy-check?recipient=GDUVERX6GQQBYEOKXQK2ZKWX36AJ3FXVRYY35INZIREZUJWGCTLWIA6S&amount=50000"
-curl "http://localhost:3000/api/attestation?recipient=GDUVERX6GQQBYEOKXQK2ZKWX36AJ3FXVRYY35INZIREZUJWGCTLWIA6S&threshold=6000"
+curl "https://veilpay-dusky.vercel.app/api/policy-check?recipient=GDUVERX6GQQBYEOKXQK2ZKWX36AJ3FXVRYY35INZIREZUJWGCTLWIA6S&amount=2400"
+curl "https://veilpay-dusky.vercel.app/api/policy-check?recipient=GDUVERX6GQQBYEOKXQK2ZKWX36AJ3FXVRYY35INZIREZUJWGCTLWIA6S&amount=50000"
+curl "https://veilpay-dusky.vercel.app/api/attestation?recipient=GDUVERX6GQQBYEOKXQK2ZKWX36AJ3FXVRYY35INZIREZUJWGCTLWIA6S&threshold=6000"
 ```
 
 ### C. Re-Run Full Live Testnet E2E Script (Optional)

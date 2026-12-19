@@ -46,7 +46,7 @@ npm run dev
 ```
 
 ## 3. Zero-Wallet Live Verification Endpoints
-Once `npm run dev` is running at `http://localhost:3000`:
+Live production URL: **https://veilpay-dusky.vercel.app** (or `http://localhost:3000` locally):
 - `GET /` — Plain-language landing page + live Stellar Testnet telemetry + load-bearing sponsor matrix.
 - `GET /tutorial` — 60-second step-by-step judge walkthrough.
 - `GET /app` — Read-Only Live Testnet Explorer (plus Varial / Freighter and MetaMask Stellar Snap support) + Contractor Private Inbox with real Noir UltraHonk proof generation + inline Try-to-Break-It checks.

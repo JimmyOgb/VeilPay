@@ -11,6 +11,7 @@ description: >-
 Use VeilPay's fail-closed JSON endpoints to verify whether a contractor payout satisfies on-chain Smart Account policy guardrails, or whether a remote contractor holds a verified on-chain ZK Proof of Income attestation on Stellar Testnet.
 
 ## Deployed Testnet Anchors (`deployments/testnet.json`)
+- **Live Production URL:** `https://veilpay-dusky.vercel.app`
 - **Network:** Stellar Testnet (`https://soroban-testnet.stellar.org`)
 - **PayrollPolicy:** `CBPPPF5H74TPYH67562DYMHWFMNYIE7PDWT2X74VGOORCC3CXQV2F2SF`
 - **EmployerSmartAccount:** `CCOWUDXJVLNLCGEBDJVKTFH44XJ62SP5LOHOH36LJDY67TNK4QTU7O6N` (Rule ID `1`)
