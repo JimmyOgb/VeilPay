@@ -11,3 +11,7 @@ test_snapshots/
 circuits/*/target/
 !circuits/*/target/vk
 !circuits/*/target/vk_fields.json
+video/out/
+video/node_modules/
+*.mp4
+*.webm
