@@ -1,0 +1,12 @@
+﻿.env
+.env.*
+*.secret
+*.key
+*.pem
+target/
+node_modules/
+.next/
+test_snapshots/
+circuits/*/target/
+!circuits/*/target/vk
+!circuits/*/target/vk_fields.json

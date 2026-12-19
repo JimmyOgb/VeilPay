@@ -1,0 +1,35 @@
+{
+  "network": "testnet",
+  "timestamp_utc": "2026-12-19T13:04:02Z",
+  "contracts": {
+    "treasury_vault": "CAPR24OYSJDK7GCYIYLOYJ3BCLFDOA6NRDZEQHGXK4CATFKG2RLROGUD",
+    "payroll_token": "CBWXBEQTH3ZJXVU3F4NVZJKUJKSKYUDNMQ2OIE23KLCJ4ZCXVHPA3LBR",
+    "payroll_policy": "CBPPPF5H74TPYH67562DYMHWFMNYIE7PDWT2X74VGOORCC3CXQV2F2SF",
+    "income_verifier": "CBGGU7TZBYAEE6BLBWJGKU7GMNMJDNZOCCGKPQBOH7DU5A4V4FNSTAT5"
+  },
+  "oz_v08_support": {
+    "oz_auditor": "CDKRKFGAOPBDF2RT27CEQP5QUYMT6G2MP466PZ573VYHHQDYQXMC7BAX",
+    "oz_verifier": "CBD26QM3S5UQZO42RGRYEAC42OFSAIIOCBKY43NZJUTIWU3UYICC53MR",
+    "employer_smart_account": "CCOWUDXJVLNLCGEBDJVKTFH44XJ62SP5LOHOH36LJDY67TNK4QTU7O6N"
+  },
+  "transactions": {
+    "step1_deposit_float": "c93f75926fda7300950fa90496df0d74299117dc52815e504a68ed840817b94b",
+    "step1_deploy_blend_v2": "ebbaa40ecda9c0b3199cbe1085a90d513bd1f5f67024870813cd038b8e0b84f2",
+    "step2_install_policy": "4521acf13693c2dcc9c1761c1da630987785cf9ce62ca6f6a856022a6ad04caa",
+    "step3_register_employer": "31505315b2a07fb8aef46c03c8d638bfd21fd0596acd83bdfbe34e7a3afb2c29",
+    "step3_register_contractor": "225800a7daf1ad1adbc64043c4e8df873b4c3353c4b2e9ccfba15dc44171f645",
+    "step3_fund_payroll_account": "22961b581bb13e48d73faf0044b765d70705b6fc7508a0c49421b582a990c0a7",
+    "step3_merge_employer": "0ecf44a8e21bd8e23f471e202622bd1c86dd89c453da5929d2424f098b1821b1",
+    "step3_payroll_period_1": "d185116604b03fa6f5ca0cf04842cf40c9ec2ce5f61de3ae284872cf9c811ed5",
+    "step3_payroll_period_2": "a7ec8c80480eb9e0dbb01c70bf9d0af2ac077c12d2f04e50112e7507a5741559",
+    "step3_payroll_period_3": "461772616b4176b5db50aa083a2bad2fbedd2c2db3862d2e61b27f4c8d494d44",
+    "step5_verify_income_zk": "3fae483323a82019366f667ae389bb8c7f2d46629c577d12d91d8e9cd76b1791"
+  },
+  "adversarial": {
+    "can_execute_allowed_2400": "ℹ️  Simulation identified as read-only. Send by rerunning with `--send=yes`.\r\ntrue",
+    "can_execute_over_cap_50000": "ℹ️  Simulation identified as read-only. Send by rerunning with `--send=yes`.\r\nfalse",
+    "can_execute_attacker_100": "ℹ️  Simulation identified as read-only. Send by rerunning with `--send=yes`.\r\nfalse",
+    "inflated_threshold_rejected": true,
+    "rejection_excerpt": "❌ error: transaction simulation failed: HostError: Error(Contract, #3604)"
+  }
+}

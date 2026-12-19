@@ -1,0 +1,179 @@
+extern crate std;
+
+use soroban_sdk::{
+    contract, contractimpl,
+    testutils::Address as _,
+    vec, Address, Bytes, BytesN, Env,
+};
+
+use crate::{
+    IncomeVerifier, IncomeVerifierClient, IncomeVerifierError, PayrollReceipt,
+};
+
+/// Real Barretenberg 0.87.0 Keccak VK (1,760 bytes) and UltraHonk proof (14,592 bytes)
+/// generated from `circuits/income_threshold/src/main.nr` for amounts [2400, 2400, 2600]
+/// (total = 7400 >= 6000) with blindings [111111, 222222, 333333].
+const REAL_VK: &[u8] = include_bytes!("../../../circuits/income_threshold/target/vk");
+const REAL_PROOF: &[u8] = include_bytes!("../../../circuits/income_threshold/target/proof.bin");
+
+const C0_HEX: &str = "1283cd80629745f2b1deef3858a8430a601f3d3703f70306b94fe3ce4a5f4d390515a8d76053e68a2939b818f77af33e9ef12f2e64094f591d53142aef3892b1";
+const C1_HEX: &str = "2053edab498ca0d2b36f670868a1474ee6d2e577df9575bb267b0ab190f14cd4016cad46edb8d5ad5943dfd097a99fe58b9e2dfabd7158b9f0041e7df9eb2f19";
+const C2_HEX: &str = "00fc1188a8f7e2885777107804dbe338a600805df7efa0864d38270beb8704f8133a0af832c68bd520b553049430614e0a58e1cad9950181018b9df0dac8579a";
+
+fn hex_to_bytes64(e: &Env, hex_str: &str) -> BytesN<64> {
+    let bytes = hex_str.as_bytes();
+    let mut out = [0u8; 64];
+    for i in 0..64 {
+        let hi = (bytes[i * 2] as char).to_digit(16).unwrap() as u8;
+        let lo = (bytes[i * 2 + 1] as char).to_digit(16).unwrap() as u8;
+        out[i] = (hi << 4) | lo;
+    }
+    BytesN::from_array(e, &out)
+}
+
+/// Test receipt store mirroring `PayrollToken::get_receipt`.
+#[contract]
+struct TestReceiptLog;
+
+#[contractimpl]
+impl TestReceiptLog {
+    pub fn put_receipt(e: Env, receipt: PayrollReceipt) {
+        e.storage()
+            .persistent()
+            .set(&(receipt.employee.clone(), receipt.period_id), &receipt);
+    }
+
+    pub fn get_receipt(e: Env, employee: Address, period_id: u32) -> Option<PayrollReceipt> {
+        e.storage().persistent().get(&(employee, period_id))
+    }
+}
+
+#[test]
+fn happy_path_real_ultrahonk_proof_verifies_against_anchored_receipts() {
+    let e = Env::default();
+    e.cost_estimate().budget().reset_unlimited();
+
+    let employer = Address::generate(&e);
+    let employee = Address::generate(&e);
+
+    let receipt_log_id = e.register(TestReceiptLog, ());
+    let log = TestReceiptLogClient::new(&e, &receipt_log_id);
+
+    for (pid, hex_c) in [(1u32, C0_HEX), (2u32, C1_HEX), (3u32, C2_HEX)] {
+        log.put_receipt(&PayrollReceipt {
+            employer: employer.clone(),
+            employee: employee.clone(),
+            period_id: pid,
+            commitment_point: hex_to_bytes64(&e, hex_c),
+            ledger_sequence: 100 + pid,
+        });
+    }
+
+    let vk = Bytes::from_slice(&e, REAL_VK);
+    let proof = Bytes::from_slice(&e, REAL_PROOF);
+
+    let verifier_id = e.register(IncomeVerifier, (vk, receipt_log_id));
+    let verifier = IncomeVerifierClient::new(&e, &verifier_id);
+
+    assert_eq!(verifier.vk_len(), 1760);
+
+    let verified = verifier.verify_income_proof(&employee, &vec![&e, 1, 2, 3], &6000, &proof);
+    assert!(verified);
+
+    let att = verifier.get_attestation(&employee, &6000).unwrap();
+    assert_eq!(att.recipient, employee);
+    assert_eq!(att.threshold, 6000);
+    assert_eq!(att.periods, vec![&e, 1, 2, 3]);
+}
+
+#[test]
+fn adversarial_rejects_unanchored_receipts_wrong_threshold_and_duplicate_periods() {
+    let e = Env::default();
+    e.cost_estimate().budget().reset_unlimited();
+
+    let employer = Address::generate(&e);
+    let employee = Address::generate(&e);
+    let unanchored_user = Address::generate(&e);
+
+    let receipt_log_id = e.register(TestReceiptLog, ());
+    let log = TestReceiptLogClient::new(&e, &receipt_log_id);
+
+    for (pid, hex_c) in [(1u32, C0_HEX), (2u32, C1_HEX), (3u32, C2_HEX)] {
+        log.put_receipt(&PayrollReceipt {
+            employer: employer.clone(),
+            employee: employee.clone(),
+            period_id: pid,
+            commitment_point: hex_to_bytes64(&e, hex_c),
+            ledger_sequence: 100 + pid,
+        });
+    }
+
+    let vk = Bytes::from_slice(&e, REAL_VK);
+    let proof = Bytes::from_slice(&e, REAL_PROOF);
+
+    let verifier_id = e.register(IncomeVerifier, (vk, receipt_log_id));
+    let verifier = IncomeVerifierClient::new(&e, &verifier_id);
+
+    // 1. Unanchored recipient (no receipts in PayrollToken) -> ReceiptNotFound
+    let res_unanchored = verifier.try_verify_income_proof(
+        &unanchored_user,
+        &vec![&e, 1, 2, 3],
+        &6000,
+        &proof,
+    );
+    assert_eq!(
+        res_unanchored,
+        Err(Ok(soroban_sdk::Error::from_contract_error(
+            IncomeVerifierError::ReceiptNotFound as u32
+        )))
+    );
+
+    // 2. Claiming higher threshold (8,000 > proven 6,000 / 7,400) -> InvalidProof
+    let res_threshold = verifier.try_verify_income_proof(
+        &employee,
+        &vec![&e, 1, 2, 3],
+        &8000,
+        &proof,
+    );
+    assert_eq!(
+        res_threshold,
+        Err(Ok(soroban_sdk::Error::from_contract_error(
+            IncomeVerifierError::InvalidProof as u32
+        )))
+    );
+
+    // 3. Duplicate period IDs ([1, 1, 2]) -> DuplicatePeriodId
+    let res_dup = verifier.try_verify_income_proof(
+        &employee,
+        &vec![&e, 1, 1, 2],
+        &6000,
+        &proof,
+    );
+    assert_eq!(
+        res_dup,
+        Err(Ok(soroban_sdk::Error::from_contract_error(
+            IncomeVerifierError::DuplicatePeriodId as u32
+        )))
+    );
+
+    // 4. Tampered on-chain commitment (receipt period 3 replaced with C0) -> InvalidProof
+    log.put_receipt(&PayrollReceipt {
+        employer,
+        employee: employee.clone(),
+        period_id: 3,
+        commitment_point: hex_to_bytes64(&e, C0_HEX),
+        ledger_sequence: 103,
+    });
+    let res_mismatch = verifier.try_verify_income_proof(
+        &employee,
+        &vec![&e, 1, 2, 3],
+        &6000,
+        &proof,
+    );
+    assert_eq!(
+        res_mismatch,
+        Err(Ok(soroban_sdk::Error::from_contract_error(
+            IncomeVerifierError::InvalidProof as u32
+        )))
+    );
+}
