@@ -383,16 +383,30 @@ export default function ProofVerifierPage() {
           </div>
         </div>
 
-        <Button asChild variant="outline" size="sm" className="shrink-0">
-          <a
-            href={explorerTxUrl(PHASE1_EVIDENCE.transactions.step5_verify_income_zk)}
-            target="_blank"
-            rel="noreferrer"
-          >
-            Inspect Phase 1 Verify Tx
-            <ExternalLink className="h-3.5 w-3.5" />
-          </a>
-        </Button>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <Button asChild variant="outline" size="sm">
+            <a
+              href={explorerTxUrl(
+                "672bfa8ea1c2eaa1f811f97ffa1af42e1a03d9729be3e127b6060bd9dab6c5a7"
+              )}
+              target="_blank"
+              rel="noreferrer"
+            >
+              SmartAccount Enforce Tx
+              <ExternalLink className="h-3.5 w-3.5" />
+            </a>
+          </Button>
+          <Button asChild variant="outline" size="sm">
+            <a
+              href={explorerTxUrl(PHASE1_EVIDENCE.transactions.step5_verify_income_zk)}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Phase 1 ZK Verify Tx
+              <ExternalLink className="h-3.5 w-3.5" />
+            </a>
+          </Button>
+        </div>
       </div>
 
       {/* Single Showpiece Visual: Live Cryptographic Verification & Adversarial Matrix */}

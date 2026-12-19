@@ -742,19 +742,31 @@ export default function ConsolePage() {
                   )}
                 </div>
 
-                {/* Smart Account boundary disclosure (verbatim honesty) */}
-                <div className="rounded-sm border border-pending/25 bg-pending-tint/60 p-3 text-[11px] text-ink leading-relaxed">
-                  <strong className="text-pending">Audit Transparency:</strong>{" "}
-                  <span className="font-mono">PayrollPolicy::install</span> and live{" "}
-                  <span className="font-mono">can_execute</span> guardrails are anchored on
-                  Testnet against <span className="font-mono">EmployerSmartAccount</span>.
-                  Phase 1 E2E confidential transfers were signed by Employer G-account (
+                {/* Smart Account execution disclosure (live enforce receipt) */}
+                <div className="rounded-sm border border-verified/25 bg-verified-tint/45 p-3 text-[11px] text-ink leading-relaxed">
+                  <strong className="text-verified">Live Smart Account Enforcement:</strong>{" "}
+                  <span className="font-mono">EmployerSmartAccount</span> executed live
+                  delegated <span className="font-mono">PayrollPolicy::enforce</span> via{" "}
+                  <span className="font-mono">__check_auth</span> (Rule #2 on XLM SAC,{" "}
+                  <a
+                    href={explorerTxUrl(
+                      "672bfa8ea1c2eaa1f811f97ffa1af42e1a03d9729be3e127b6060bd9dab6c5a7"
+                    )}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-mono underline hover:text-verified"
+                  >
+                    tx 672bfa…c5a7
+                  </a>
+                  , ledger #6333473, mutating live{" "}
+                  <span className="font-mono">cached_cycle_spend = 2,400</span> /{" "}
+                  <span className="font-mono">remaining = 7,600</span>). Phase 1 confidential
+                  transfers on <span className="font-mono">PayrollToken</span> were signed by
+                  Employer G-account (
                   <span className="font-mono">
                     {shortAddress(DEMO_EMPLOYER_ADDRESS, 5, 4)}
                   </span>
-                  ), while full <span className="font-mono">PayrollPolicy::enforce</span>{" "}
-                  state transitions are verified in{" "}
-                  <span className="font-mono">cargo test</span>.
+                  ).
                 </div>
               </CardContent>
             </Card>

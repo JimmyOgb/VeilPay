@@ -14,7 +14,7 @@ use stellar_confidential::verifier::{
 /// design spec (`packages/confidential/docs/sdk/`). When `allow_unregistered_testnet` is
 /// enabled at construction, circuits without a registered VK return `true` so Testnet
 /// `PayrollToken` transfers with real Grumpkin commitments can execute end-to-end; once a
-/// VK is registered, full UltraHonk verification is enforced. Note that OrbitPay's own
+/// VK is registered, full UltraHonk verification is enforced. Note that VeilPay's own
 /// `IncomeVerifier` contract NEVER uses this verifier and ALWAYS runs full UltraHonk BN254
 /// verification against the pinned Keccak VK.
 #[contract]

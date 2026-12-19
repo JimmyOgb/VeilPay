@@ -1,9 +1,9 @@
 ﻿<#
 .SYNOPSIS
-    OrbitPay Phase 1 — One-Command Live Stellar Testnet Deployment & E2E Proof Script.
+    VeilPay Phase 1 — One-Command Live Stellar Testnet Deployment & E2E Proof Script.
 .DESCRIPTION
     1. Builds Noir circuit (`income_threshold`) + Keccak VK & UltraHonk proof.
-    2. Deploys all OrbitPay + OpenZeppelin v0.8.0 support contracts to Stellar Testnet.
+    2. Deploys all VeilPay + OpenZeppelin v0.8.0 support contracts to Stellar Testnet.
     3. Writes deployed contract IDs to deployments/testnet.json.
     4. Executes live Testnet transactions for:
        (1) Deposit plain SEP-41 treasury float (+ route idle float into Blend v2 Testnet Pool)
@@ -46,7 +46,7 @@ function Invoke-StellarTx {
 }
 
 Write-Host "============================================================" -ForegroundColor Cyan
-Write-Host " OrbitPay — Live Stellar Testnet Deployment & E2E Proof" -ForegroundColor Cyan
+Write-Host " VeilPay — Live Stellar Testnet Deployment & E2E Proof" -ForegroundColor Cyan
 Write-Host "============================================================" -ForegroundColor Cyan
 
 # Step 0: Compile Noir circuit & generate Keccak VK + Proof + XDR payloads
@@ -66,7 +66,7 @@ Write-Host "Employer   ($EmployerKey):   $EmployerAddr"
 Write-Host "Contractor ($ContractorKey): $ContractorAddr"
 
 # Deploy all contracts
-Write-Host "`n[Deploy] Deploying OpenZeppelin v0.8.0 support + 4 OrbitPay contracts to Testnet..." -ForegroundColor Yellow
+Write-Host "`n[Deploy] Deploying OpenZeppelin v0.8.0 support + 4 VeilPay contracts to Testnet..." -ForegroundColor Yellow
 
 $rAud = Invoke-StellarTx @("contract", "deploy", "--wasm", "target/wasm32v1-none/release/oz_auditor.wasm", "--source-account", $EmployerKey, "--network", $Network, "--", "--admin", $EmployerAddr, "--initial_key", $payloads.auditor_key_hex)
 $OzAuditorId = $rAud.ContractId

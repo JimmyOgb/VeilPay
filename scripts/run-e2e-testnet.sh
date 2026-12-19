@@ -13,7 +13,7 @@ BLEND_V2_POOL="CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF"
 ATTACKER_ADDR="GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF"
 
 echo "============================================================"
-echo " OrbitPay — Live Stellar Testnet Deployment & E2E Proof"
+echo " VeilPay — Live Stellar Testnet Deployment & E2E Proof"
 echo "============================================================"
 
 echo "[0/6] Generating Noir Keccak VK, UltraHonk proof, and XDR payloads..."
@@ -31,7 +31,7 @@ TX2_HEX="$(node -e 'console.log(JSON.parse(require("fs").readFileSync("circuits/
 VK_HEX="$(node -e 'console.log(JSON.parse(require("fs").readFileSync("circuits/income_threshold/target/fixture.json","utf8")).vk_hex)')"
 PROOF_HEX="$(node -e 'console.log(JSON.parse(require("fs").readFileSync("circuits/income_threshold/target/fixture.json","utf8")).proof_hex)')"
 
-echo "[Deploy] Deploying OpenZeppelin v0.8.0 support + 4 OrbitPay contracts..."
+echo "[Deploy] Deploying OpenZeppelin v0.8.0 support + 4 VeilPay contracts..."
 OZ_AUDITOR_ID="$(stellar contract deploy --wasm target/wasm32v1-none/release/oz_auditor.wasm --source-account "$EMPLOYER_KEY" --network "$NETWORK" -- --admin "$EMPLOYER_ADDR" --initial_key "$AUDITOR_KEY_HEX" | tail -n1)"
 OZ_VERIFIER_ID="$(stellar contract deploy --wasm target/wasm32v1-none/release/oz_verifier.wasm --source-account "$EMPLOYER_KEY" --network "$NETWORK" -- --admin "$EMPLOYER_ADDR" --allow_unregistered_testnet true | tail -n1)"
 PAYROLL_TOKEN_ID="$(stellar contract deploy --wasm target/wasm32v1-none/release/payroll_token.wasm --source-account "$EMPLOYER_KEY" --network "$NETWORK" -- --underlying_asset "$XLM_SAC" --verifier "$OZ_VERIFIER_ID" --auditor "$OZ_AUDITOR_ID" | tail -n1)"

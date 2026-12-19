@@ -92,7 +92,7 @@ fn record_payroll_receipt(
     .publish(e);
 }
 
-/// OpenZeppelin `stellar-confidential` v0.8.0 lifecycle hooks for OrbitPay payroll.
+/// OpenZeppelin `stellar-confidential` v0.8.0 lifecycle hooks for VeilPay payroll.
 pub struct PayrollHooks;
 
 impl Hooks for PayrollHooks {

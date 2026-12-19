@@ -1,0 +1,57 @@
+{
+  "network": "testnet",
+  "rpc_url": "https://soroban-testnet.stellar.org",
+  "timestamp_utc": "2026-12-19T14:36:58.266Z",
+  "employer_smart_account": "CCOWUDXJVLNLCGEBDJVKTFH44XJ62SP5LOHOH36LJDY67TNK4QTU7O6N",
+  "payroll_policy": "CBPPPF5H74TPYH67562DYMHWFMNYIE7PDWT2X74VGOORCC3CXQV2F2SF",
+  "xlm_sac": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+  "delegated_signer": "GBJRYBM6AV7CQCCWJTU5T3ZUYDUS5ZSQTPLUHMD5M3BM45ENR7C3IX6X",
+  "allowlisted_contractor": "GDUVERX6GQQBYEOKXQK2ZKWX36AJ3FXVRYY35INZIREZUJWGCTLWIA6S",
+  "installed_rule_id": 2,
+  "transactions": {
+    "install_xlm_payroll_rule": {
+      "tx_hash": "a1a258386a5a0b3c493778a963b71b5ac91f26367315472680f387b93c2a2517",
+      "ledger": 6333457,
+      "explorer": "https://stellar.expert/explorer/testnet/tx/a1a258386a5a0b3c493778a963b71b5ac91f26367315472680f387b93c2a2517"
+    },
+    "fund_smart_account_50000_stroops": {
+      "tx_hash": "7fccfcc24b55c2a2c6d0b37a925f923a6d6cde56c00a45a5a30d24bb16e7b376",
+      "ledger": 6333462,
+      "explorer": "https://stellar.expert/explorer/testnet/tx/7fccfcc24b55c2a2c6d0b37a925f923a6d6cde56c00a45a5a30d24bb16e7b376"
+    },
+    "delegated_enforce_transfer_2400": {
+      "tx_hash": "672bfa8ea1c2eaa1f811f97ffa1af42e1a03d9729be3e127b6060bd9dab6c5a7",
+      "ledger": 6333473,
+      "status": "SUCCESS",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/672bfa8ea1c2eaa1f811f97ffa1af42e1a03d9729be3e127b6060bd9dab6c5a7"
+    }
+  },
+  "live_policy_state_after_enforce": {
+    "max_cycle_spend": "10000",
+    "cycle_ledgers": 17280,
+    "cached_cycle_spend": "2400",
+    "remaining_cycle_budget": "7600",
+    "spending_history_len": 1,
+    "spending_history": [
+      {
+        "amount": "2400",
+        "ledger_sequence": 6333473
+      }
+    ],
+    "latest_ledger": 6333473
+  },
+  "adversarial_enforce_rejections": {
+    "over_cap_50000": {
+      "rejected": true,
+      "expected_error": "Error(Contract, #3506) CycleSpendExceeded",
+      "raw_error": "HostError: Error(Auth, InvalidAction)",
+      "latest_ledger": 6333473
+    },
+    "unlisted_attacker_100": {
+      "rejected": true,
+      "expected_error": "Error(Contract, #3505) RecipientNotAllowed",
+      "raw_error": "HostError: Error(Auth, InvalidAction)",
+      "latest_ledger": 6333473
+    }
+  }
+}

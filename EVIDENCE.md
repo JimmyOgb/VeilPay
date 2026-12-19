@@ -44,8 +44,18 @@ Automated verification covering:
 See [`evidence/phase2-qa-check.log`](evidence/phase2-qa-check.log) for raw observed output.
 
 ## 5. Live Vercel Production Verification (`evidence/phase2-vercel-prod-smoke.log`)
-- **Production URL:** [`https://veilpay-dusky.vercel.app`](https://veilpay-dusky.vercel.app) (`dpl_7nuZbc1sXimxbJT3XhfeAkMjpjrU`, `next@15.5.31`)
-- All 4 public HTML routes (`/`, `/app`, `/proof`, `/tutorial`) returned HTTP `200`.
-- `GET /api/policy-check` returned live `allowed: true` (`2400`, 102ms) and `allowed: false` (`50000`, 31ms) from Stellar Testnet RPC.
+- **Production URL:** [`https://veilpay-dusky.vercel.app`](https://veilpay-dusky.vercel.app) (`dpl_4ziLv1NABy1vojZ6jVJpbuYt2nrQ`, `next@15.5.31`)
+- All 4 public HTML routes (`/`, `/app`, `/proof`, `/tutorial`) returned HTTP `200` unauthenticated.
+- `GET /api/policy-check` returned live `allowed: true` (`2400`, 114ms) and `allowed: false` (`50000`, 32ms) from Stellar Testnet RPC.
 - `GET /api/attestation` returned live `status: "verified"`, `threshold: 6000`, `periods: [1,2,3]`, `verified_at_ledger: 6332358`, and 3 anchored Grumpkin commitments.
-- `POST /api/prove` generated a real **14,592-byte UltraHonk Keccak proof** in **6,579 ms** on Vercel serverless (using writable `/tmp/.bb-crs`), verified `ok=true` against live `IncomeVerifier` on Stellar Testnet RPC (ledger `6332909`).
+- `POST /api/prove` generated a real **14,592-byte UltraHonk Keccak proof** in **6,609 ms** on Vercel serverless (using writable `/tmp/.bb-crs`), verified `ok=true` against live `IncomeVerifier` on Stellar Testnet RPC (ledger `6333300`).
+
+## 6. Live Smart Account Delegated `PayrollPolicy::enforce` & TTL Extensions (`evidence/phase3-audit-live-tx.json`)
+- **Install Rule #2 (`CallContract(XlmSac)` on `EmployerSmartAccount`):** [`a1a258386a5a0b3c493778a963b71b5ac91f26367315472680f387b93c2a2517`](https://stellar.expert/explorer/testnet/tx/a1a258386a5a0b3c493778a963b71b5ac91f26367315472680f387b93c2a2517) (ledger `#6333457`)
+- **Fund `EmployerSmartAccount` (`50,000` stroops):** [`7fccfcc24b55c2a2c6d0b37a925f923a6d6cde56c00a45a5a30d24bb16e7b376`](https://stellar.expert/explorer/testnet/tx/7fccfcc24b55c2a2c6d0b37a925f923a6d6cde56c00a45a5a30d24bb16e7b376) (ledger `#6333462`)
+- **Live Delegated `XlmSac::transfer(EmployerSmartAccount -> Contractor, 2400)` via `__check_auth` → `PayrollPolicy::enforce`:** [`672bfa8ea1c2eaa1f811f97ffa1af42e1a03d9729be3e127b6060bd9dab6c5a7`](https://stellar.expert/explorer/testnet/tx/672bfa8ea1c2eaa1f811f97ffa1af42e1a03d9729be3e127b6060bd9dab6c5a7) (ledger `#6333473`, `SUCCESS`)
+  - Mutated live on-chain `PayrollPolicy` state: `cached_cycle_spend = 2,400`, `remaining_cycle_budget = 7,600`, `spending_history_len = 1`.
+- **Live Delegated Adversarial Rejections via `__check_auth` → `PayrollPolicy::enforce`:**
+  - Over-cap transfer (`amount = 50,000 > 10,000`): rejected on-chain (`HostError: Error(Auth, InvalidAction)` wrapping `CycleSpendExceeded #3506`).
+  - Unlisted attacker (`to = GAAAA...WHF, amount = 100`): rejected on-chain (`HostError: Error(Auth, InvalidAction)` wrapping `RecipientNotAllowed #3505`).
+- **Contract TTL Extensions:** Extended all 7 VeilPay & OpenZeppelin v0.8.0 Testnet contract instances by `518,400` ledgers (~30 days).
