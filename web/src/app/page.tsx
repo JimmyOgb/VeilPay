@@ -2,26 +2,21 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import NumberFlow from "@number-flow/react";
+import { toast } from "sonner";
 import {
   ArrowRight,
   ExternalLink,
-  Lock,
-  TrendingUp,
-  ShieldCheck,
-  Building2,
-  FileCheck2,
   RefreshCw,
   AlertTriangle,
-  BookOpen,
 } from "lucide-react";
 import {
-  DEMO_CONTRACTOR_ADDRESS,
   PHASE1_EVIDENCE,
+  PHASE1_PROOF_FIXTURE,
+  STROOPS_PER_XLM,
   TESTNET_CONFIG,
   explorerContractUrl,
   explorerTxUrl,
-  formatRawStroops,
-  formatStroopsToXlm,
   shortAddress,
 } from "@/lib/config";
 import { DEPLOYED_CONTRACT_LIST } from "@/lib/contracts";
@@ -30,28 +25,123 @@ import {
   type LiveSystemSnapshot,
 } from "@/lib/soroban";
 import { StatusBadge } from "@/components/StatusBadge";
+import { CopyButton } from "@/components/CopyButton";
+import { VeilPayArchitectureBeam } from "@/components/VeilPayArchitectureBeam";
+import { InView } from "@/components/motion/InView";
+import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+
+function stroopsToNumber(stroops: string | undefined): number | null {
+  if (!stroops) return null;
+  return Number(BigInt(stroops)) / STROOPS_PER_XLM;
+}
 
 export default function HomePage() {
   const [snapshot, setSnapshot] = useState<LiveSystemSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  async function loadTelemetry() {
+  async function loadTelemetry(userInitiated = false) {
     setLoading(true);
     setError(null);
     try {
       const data = await fetchLiveSystemSnapshot();
       setSnapshot(data);
+      if (userInitiated) {
+        toast.success(`Synced Stellar Testnet · ledger #${data.latestLedger}`, {
+          description: "Live RPC read from soroban-testnet.stellar.org",
+        });
+      }
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      const msg = err instanceof Error ? err.message : String(err);
+      setError(msg);
+      if (userInitiated) {
+        toast.error("Live RPC refresh failed (fail-closed)", {
+          description: msg,
+        });
+      }
     } finally {
       setLoading(false);
     }
   }
 
   useEffect(() => {
-    void loadTelemetry();
+    void loadTelemetry(false);
   }, []);
+
+  const depositedXlm = stroopsToNumber(snapshot?.vault.totalDeposited);
+  const deployedXlm = stroopsToNumber(snapshot?.vault.deployedPrincipal);
+  const proofBytesLen = Math.floor(PHASE1_PROOF_FIXTURE.proof_hex.length / 2);
+
+  const onlyHereItems = [
+    {
+      num: "01",
+      title: "Treasury float earns Blend v2 yield until payday",
+      summary:
+        "Employer deposits plain SEP-41 XLM into TreasuryVault and supplies idle cash into the live Blend Capital v2 Testnet pool until payroll executes.",
+      proofLabel: "Blend v2 Supply Tx",
+      tx: PHASE1_EVIDENCE.transactions.step1_deploy_blend_v2,
+      provenance: "evidence/phase1-testnet-e2e.json · step1_deploy_blend_v2",
+    },
+    {
+      num: "02",
+      title: "Rolling cycle spend caps & allowlists enforced on-chain",
+      summary:
+        "EmployerSmartAccount installs OpenZeppelin v0.8.0 PayrollPolicy, blocking over-cap transfers (50,000 > 10,000) and unlisted recipient addresses before funds move.",
+      proofLabel: "Policy Install Tx",
+      tx: PHASE1_EVIDENCE.transactions.step2_install_policy,
+      provenance: "evidence/phase1-testnet-e2e.json · step2_install_policy",
+    },
+    {
+      num: "03",
+      title: "Confidential paydays anchor immutable Grumpkin commitments",
+      summary:
+        "PayrollToken hides every contractor salary on-chain while PayrollHooks::on_transfer writes a 64-byte Pedersen commitment (C0, C1, C2) for each pay period.",
+      proofLabel: "Period 3 Receipt Tx",
+      tx: PHASE1_EVIDENCE.transactions.step3_payroll_period_3,
+      provenance: "evidence/phase1-testnet-e2e.json · step3_payroll_period_3",
+    },
+    {
+      num: "04",
+      title: "Zero-wallet BN254 UltraHonk income verification",
+      summary:
+        "Landlords, banks, and visa desks verify a 14,592-byte Noir UltraHonk proof against on-chain commitments via Protocol 30 BN254 pairings—without learning exact salaries.",
+      proofLabel: "On-Chain Verify Tx",
+      tx: PHASE1_EVIDENCE.transactions.step5_verify_income_zk,
+      provenance: "evidence/phase1-testnet-e2e.json · step5_verify_income_zk",
+    },
+  ];
+
+  const comparisonRows = [
+    {
+      dimension: "Salary privacy",
+      plain: "Every payout amount is permanently public on block explorers.",
+      veilpay: "Hidden via OpenZeppelin v0.8.0 Confidential Tokens; only Grumpkin commitments anchor on-chain.",
+    },
+    {
+      dimension: "Idle payroll cash",
+      plain: "Sits idle at 0% APY or incurs 3–7% wire and FX fees.",
+      veilpay: "Earns live Blend Capital v2 yield until the exact payday ledger.",
+    },
+    {
+      dimension: "Treasury guardrails",
+      plain: "Single hot key can drain the entire balance to any address.",
+      veilpay: "OpenZeppelin v0.8.0 PayrollPolicy enforces rolling cycle caps and explicit contractor allowlists.",
+    },
+    {
+      dimension: "Proof of income",
+      plain: "Forgeable PDF paystubs or exposing an entire wallet history.",
+      veilpay: "One-click 14,592 B Noir UltraHonk proof verified on-chain via BN254—zero wallet needed.",
+    },
+  ];
 
   const loadBearingPrimitives = [
     {
@@ -85,422 +175,451 @@ export default function HomePage() {
   ];
 
   return (
-    <div className="grid-bg">
-      {/* Above-the-fold Hero (Plain Everyday Language) */}
-      <section className="max-w-6xl mx-auto px-4 sm:px-6 pt-12 pb-10 sm:pt-16 sm:pb-14">
-        <div className="grid lg:grid-cols-12 gap-8 items-start">
-          <div className="lg:col-span-7 space-y-6">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-cyan-400/30 bg-cyan-400/10 font-mono text-[11px] text-cyan-300">
-              <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-              LIVE ON STELLAR TESTNET · ZERO MOCKS · ZERO WALLET REQUIRED
-            </div>
-
-            <h1 className="text-3xl sm:text-5xl font-bold tracking-tight text-white leading-[1.1]">
-              Pay global teams privately while idle cash earns yield.
-            </h1>
-
-            <p className="text-base sm:text-lg text-slate-300 leading-relaxed max-w-2xl">
-              VeilPay helps companies pay remote contractors across borders without high wire fees
-              or public salary leaks. Idle payroll cash earns live yield until payday, and workers
-              can prove their income to landlords, banks, or visa offices in one click without
-              showing their exact paychecks.
-            </p>
-
-            <div className="flex flex-wrap items-center gap-3 pt-1">
-              <Link
-                href="/app"
-                className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-cyan-400 text-ink-950 font-semibold text-sm hover:bg-cyan-300 transition-colors"
-              >
-                Launch App
-                <ArrowRight className="h-4 w-4" />
-              </Link>
-              <Link
-                href="/tutorial"
-                className="inline-flex items-center gap-2 px-5 py-3 rounded-xl border border-ink-700 bg-ink-900 text-slate-100 font-semibold text-sm hover:border-cyan-400/50 transition-colors"
-              >
-                <BookOpen className="h-4 w-4 text-cyan-300" />
-                Tutorial
-              </Link>
-              <Link
-                href="/proof"
-                className="inline-flex items-center gap-2 px-5 py-3 rounded-xl border border-emerald-500/40 bg-emerald-500/10 text-emerald-300 font-semibold text-sm hover:bg-emerald-500/20 transition-colors"
-              >
-                <ShieldCheck className="h-4 w-4" />
-                Verify Proof
-              </Link>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-400 pt-1">
-              <span>Built for employers, remote contractors, landlords &amp; lenders</span>
-              <span className="hidden sm:inline text-slate-600">•</span>
-              <a
-                href={explorerTxUrl(PHASE1_EVIDENCE.transactions.step5_verify_income_zk)}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1 font-mono text-cyan-300 hover:underline"
-              >
-                Live Testnet ZK Tx {shortAddress(PHASE1_EVIDENCE.transactions.step5_verify_income_zk, 8, 6)}
-                <ExternalLink className="h-3 w-3" />
-              </a>
-            </div>
-          </div>
-
-          {/* Live System Telemetry Card */}
-          <div className="lg:col-span-5 rounded-2xl border border-ink-700 bg-ink-900/90 p-5 shadow-2xl">
-            <div className="flex items-center justify-between gap-2 pb-3 border-b border-ink-800">
-              <div>
-                <div className="text-xs font-mono uppercase tracking-wider text-cyan-300">
-                  Live Testnet RPC Telemetry
-                </div>
-                <div className="text-[11px] font-mono text-slate-400 mt-0.5">
-                  {TESTNET_CONFIG.rpc_url}
-                </div>
-              </div>
-              <div className="flex items-center gap-2">
-                {error ? (
-                  <StatusBadge status="failed" />
-                ) : loading || !snapshot ? (
-                  <StatusBadge status="unverified" detail="syncing" />
-                ) : (
-                  <StatusBadge status="live" />
-                )}
-                <button
-                  onClick={loadTelemetry}
-                  disabled={loading}
-                  aria-label="Refresh telemetry"
-                  className="inline-flex items-center gap-1 p-1.5 rounded-lg border border-ink-700 bg-ink-850 text-xs text-slate-300 hover:text-white disabled:opacity-50"
-                >
-                  <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-                </button>
-              </div>
-            </div>
-
+    <div className="max-w-[1160px] mx-auto px-4 sm:px-6">
+      {/* Hero */}
+      <section className="pt-10 pb-10 sm:pt-14 sm:pb-12 space-y-8">
+        <div className="max-w-3xl space-y-5">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="eyebrow">Stellar Testnet · Zero-Wallet Verifiable</span>
             {error ? (
-              <div className="mt-4 rounded-xl border border-rose-500/40 bg-rose-500/10 p-4 text-xs text-rose-200 flex items-start gap-2.5">
-                <AlertTriangle className="h-4 w-4 text-rose-400 shrink-0 mt-0.5" />
-                <div>
-                  <div className="font-semibold">Live RPC Read Failed (Fail-Closed)</div>
-                  <div className="font-mono text-[11px] mt-1 break-all">{error}</div>
-                </div>
-              </div>
-            ) : loading || !snapshot ? (
-              <div className="mt-4 space-y-3">
-                {[1, 2, 3, 4].map((i) => (
-                  <div key={i} className="h-12 rounded-xl bg-ink-850 animate-pulse border border-ink-800" />
-                ))}
-              </div>
+              <StatusBadge status="failed" detail="RPC error" />
+            ) : loading && !snapshot ? (
+              <StatusBadge status="unverified" detail="syncing" />
             ) : (
-              <div className="mt-4 space-y-3">
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="rounded-xl border border-ink-800 bg-ink-950/70 p-3">
-                    <div className="text-[11px] text-slate-400">Company Treasury Float</div>
-                    <div className="text-base font-bold font-mono text-white mt-0.5">
-                      {formatStroopsToXlm(snapshot.vault.totalDeposited)}
-                    </div>
-                    <div className="text-[10px] font-mono text-slate-500">
-                      {formatRawStroops(snapshot.vault.totalDeposited)}
-                    </div>
-                  </div>
-                  <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3">
-                    <div className="text-[11px] text-emerald-300">Earning Blend v2 Yield</div>
-                    <div className="text-base font-bold font-mono text-emerald-300 mt-0.5">
-                      {formatStroopsToXlm(snapshot.vault.deployedPrincipal)}
-                    </div>
-                    <div className="text-[10px] font-mono text-emerald-400/70">
-                      {formatRawStroops(snapshot.vault.deployedPrincipal)}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="rounded-xl border border-ink-800 bg-ink-950/70 p-3">
-                    <div className="text-[11px] text-slate-400">Private Payday Receipts</div>
-                    <div className="text-base font-bold font-mono text-cyan-300 mt-0.5">
-                      {snapshot.employeePeriodCount} Periods
-                    </div>
-                    <div className="text-[10px] font-mono text-slate-500">
-                      {shortAddress(DEMO_CONTRACTOR_ADDRESS, 6, 4)}
-                    </div>
-                  </div>
-                  <div className="rounded-xl border border-cyan-500/30 bg-cyan-500/5 p-3">
-                    <div className="text-[11px] text-cyan-300">Verified Income Proof</div>
-                    <div className="text-base font-bold font-mono text-white mt-0.5">
-                      {snapshot.attestation
-                        ? `Ledger #${snapshot.attestation.verifiedAtLedger}`
-                        : "Unverified"}
-                    </div>
-                    <div className="text-[10px] font-mono text-cyan-300/80">
-                      {snapshot.attestation
-                        ? `≥ ${Number(snapshot.attestation.threshold).toLocaleString()} units`
-                        : "No attestation"}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="rounded-xl border border-ink-800 bg-ink-950/60 px-3 py-2 flex items-center justify-between gap-2 text-[11px] font-mono text-slate-400">
-                  <StatusBadge
-                    status={snapshot.attestation ? "verified" : "unverified"}
-                    detail={`Ledger #${snapshot.latestLedger}`}
-                  />
-                  <span>VK {snapshot.vkLen} B</span>
-                </div>
-              </div>
+              <StatusBadge
+                status="verified"
+                detail={snapshot ? `ledger #${snapshot.latestLedger}` : "live"}
+              />
             )}
           </div>
+
+          <h1 className="font-display text-4xl sm:text-6xl font-normal tracking-tight text-ink leading-[1.06]">
+            Salaries stay private.{" "}
+            <span className="italic">Proof of income</span> stays verifiable.
+          </h1>
+
+          <p className="text-base sm:text-lg text-ink-muted leading-relaxed max-w-2xl">
+            VeilPay lets global teams pay remote contractors on Stellar without exposing
+            salaries on a public ledger, while idle payroll cash earns live Blend Capital v2
+            yield until payday. Workers can prove they earn above a threshold to landlords or
+            lenders in one click—with zero wallet required and zero exact paychecks revealed.
+          </p>
+
+          <div className="flex flex-wrap items-center gap-3 pt-1">
+            <Button asChild size="lg">
+              <Link href="/proof">
+                Verify live proof
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+            </Button>
+            <Button asChild variant="outline" size="lg">
+              <Link href="/app">Open console</Link>
+            </Button>
+            <button
+              type="button"
+              onClick={() => loadTelemetry(true)}
+              disabled={loading}
+              className="inline-flex items-center gap-1.5 px-3 py-2 font-mono text-xs text-ink-muted hover:text-ink transition-colors disabled:opacity-50"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+              <span>{loading ? "Syncing RPC…" : "Refresh RPC"}</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Fail-closed RPC alert if Testnet RPC errors */}
+        {error && (
+          <div className="rounded-md border border-rejected/30 bg-rejected-tint px-4 py-3 text-xs text-rejected flex items-start gap-2.5">
+            <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+            <div>
+              <div className="font-semibold">Live Stellar Testnet RPC Read Failed (Fail-Closed)</div>
+              <div className="font-mono text-[11px] mt-0.5 break-all">{error}</div>
+            </div>
+          </div>
+        )}
+
+        {/* Single Showpiece Visual: Magic UI Animated Beam */}
+        <VeilPayArchitectureBeam
+          snapshot={snapshot}
+          loading={loading}
+          error={error}
+        />
+
+        {/* Editorial NumberFlow Metric Strip with Provenance under every metric */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 border border-hairline rounded-md bg-paper-raised divide-y sm:divide-y-0 sm:divide-x divide-hairline overflow-hidden">
+          <div className="p-4 flex flex-col justify-between gap-2">
+            <div className="eyebrow">Treasury Float</div>
+            <div className="font-mono text-lg sm:text-xl font-semibold text-ink tnum">
+              {depositedXlm !== null ? (
+                <>
+                  <NumberFlow
+                    value={depositedXlm}
+                    format={{ minimumFractionDigits: 4, maximumFractionDigits: 4 }}
+                  />{" "}
+                  <span className="text-xs font-normal text-ink-muted">XLM</span>
+                </>
+              ) : error ? (
+                <span className="text-rejected text-sm">RPC error</span>
+              ) : (
+                <span className="text-ink-faint">—</span>
+              )}
+            </div>
+            <div className="provenance truncate">
+              {snapshot
+                ? `live · soroban-testnet · #${snapshot.latestLedger}`
+                : "live · soroban-testnet.stellar.org"}
+            </div>
+          </div>
+
+          <div className="p-4 flex flex-col justify-between gap-2">
+            <div className="eyebrow">Blend v2 Float</div>
+            <div className="font-mono text-lg sm:text-xl font-semibold text-verified tnum">
+              {deployedXlm !== null ? (
+                <>
+                  <NumberFlow
+                    value={deployedXlm}
+                    format={{ minimumFractionDigits: 4, maximumFractionDigits: 4 }}
+                  />{" "}
+                  <span className="text-xs font-normal text-verified/80">XLM</span>
+                </>
+              ) : error ? (
+                <span className="text-rejected text-sm">RPC error</span>
+              ) : (
+                <span className="text-ink-faint">—</span>
+              )}
+            </div>
+            <div className="provenance truncate">
+              live · Blend v2 pool · {shortAddress(TESTNET_CONFIG.blend_v2_pool, 4, 4)}
+            </div>
+          </div>
+
+          <div className="p-4 flex flex-col justify-between gap-2">
+            <div className="eyebrow">Anchored Receipts</div>
+            <div className="font-mono text-lg sm:text-xl font-semibold text-ink tnum">
+              {snapshot ? (
+                <>
+                  <NumberFlow value={snapshot.employeePeriodCount} />
+                  <span className="text-ink-muted">/3</span>{" "}
+                  <span className="text-xs font-normal text-ink-muted">receipts</span>
+                </>
+              ) : error ? (
+                <span className="text-rejected text-sm">RPC error</span>
+              ) : (
+                <span className="text-ink-faint">—</span>
+              )}
+            </div>
+            <div className="provenance truncate">
+              live · PayrollToken::get_receipt
+            </div>
+          </div>
+
+          <div className="p-4 flex flex-col justify-between gap-2">
+            <div className="eyebrow">UltraHonk Proof</div>
+            <div className="font-mono text-lg sm:text-xl font-semibold text-ink tnum">
+              <NumberFlow value={proofBytesLen} />{" "}
+              <span className="text-xs font-normal text-ink-muted">B proof</span>
+            </div>
+            <div className="provenance truncate">
+              {snapshot?.attestation
+                ? `verified · ledger #${snapshot.attestation.verifiedAtLedger}`
+                : "evidence/phase1-testnet-e2e.json"}
+            </div>
+          </div>
+
+          <div className="p-4 flex flex-col justify-between gap-2 col-span-2 sm:col-span-1">
+            <div className="eyebrow">Contract Tests</div>
+            <div className="font-mono text-lg sm:text-xl font-semibold text-ink tnum">
+              <NumberFlow value={8} />
+              <span className="text-ink-muted">/8</span>{" "}
+              <span className="text-xs font-normal text-ink-muted">tests</span>
+            </div>
+            <div className="provenance truncate">
+              cargo test --workspace
+            </div>
+          </div>
         </div>
       </section>
 
-      {/* Old Way vs VeilPay Stakes Strip */}
-      <section className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
-        <div className="grid md:grid-cols-2 gap-4">
-          <div className="rounded-2xl border border-rose-500/25 bg-rose-500/5 p-6">
-            <div className="font-mono text-xs uppercase tracking-wider text-rose-400">
-              The Old Way (Wires &amp; Public Crypto)
+      <Separator />
+
+      {/* "Only here" (01 / 02 / 03 / 04) Editorial Index */}
+      <InView>
+        <section className="py-12 space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+            <div>
+              <div className="eyebrow">Only Here · 01 — 04</div>
+              <h2 className="font-display text-2xl sm:text-3xl font-normal text-ink mt-1">
+                Every mechanism anchored to a live Stellar Testnet transaction.
+              </h2>
             </div>
-            <h2 className="text-lg font-semibold text-white mt-2">
-              3–7% Wire Fees, Public Salaries, and Rejected PDF Paystubs
-            </h2>
-            <ul className="mt-3 space-y-2 text-sm text-slate-300">
-              <li>• International wires and payroll middlemen take 3–7% and 3–5 business days.</li>
-              <li>• Standard crypto transfers let anyone look up every teammate&apos;s exact salary.</li>
-              <li>• Landlords and banks distrust contractor PDF paystubs because they are easy to edit.</li>
-            </ul>
+            <span className="provenance">
+              evidence/phase1-testnet-e2e.json · {PHASE1_EVIDENCE.timestamp_utc}
+            </span>
           </div>
 
-          <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-6">
-            <div className="font-mono text-xs uppercase tracking-wider text-emerald-400">
-              With VeilPay on Stellar
-            </div>
-            <h2 className="text-lg font-semibold text-white mt-2">
-              Private Paydays, Yield-Earning Treasury Cash, and Instant Proof
-            </h2>
-            <ul className="mt-3 space-y-2 text-sm text-slate-300">
-              <li>• Idle payroll cash earns live Blend Capital v2 yield until the exact payday ledger.</li>
-              <li>• Salaries stay hidden on-chain while spending caps stop unauthorized payouts.</li>
-              <li>• Workers share a one-click proof that they earn above a threshold—without revealing exact pay.</li>
-            </ul>
+          <div className="border-t border-hairline divide-y divide-hairline">
+            {onlyHereItems.map((item) => (
+              <div
+                key={item.num}
+                className="py-5 grid md:grid-cols-12 gap-4 items-start"
+              >
+                <div className="md:col-span-1 font-mono text-xs font-semibold text-ink-muted pt-0.5 tnum">
+                  {item.num}
+                </div>
+                <div className="md:col-span-7 space-y-1.5">
+                  <h3 className="text-base font-semibold text-ink">{item.title}</h3>
+                  <p className="text-sm text-ink-muted leading-relaxed">
+                    {item.summary}
+                  </p>
+                  <div className="provenance pt-0.5">{item.provenance}</div>
+                </div>
+                <div className="md:col-span-4 flex flex-wrap md:justify-end items-center gap-2 pt-0.5">
+                  <a
+                    href={explorerTxUrl(item.tx)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-sm border border-hairline-strong bg-paper-raised px-2.5 py-1 font-mono text-[11px] text-ink hover:border-ink/40 transition-colors tnum"
+                  >
+                    <span>{item.proofLabel}: {shortAddress(item.tx, 6, 4)}</span>
+                    <ExternalLink className="h-3 w-3 text-ink-muted" />
+                  </a>
+                  <CopyButton
+                    value={item.tx}
+                    toastMessage={`Copied ${item.proofLabel} hash`}
+                  />
+                </div>
+              </div>
+            ))}
           </div>
-        </div>
-      </section>
+        </section>
+      </InView>
 
-      {/* Why Each Stellar 2026 Primitive Is Load-Bearing */}
-      <section className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
-        <div className="rounded-2xl border border-ink-700 bg-ink-900/85 p-6">
-          <div className="mb-5">
-            <div className="font-mono text-xs uppercase tracking-wider text-cyan-400">
-              Load-Bearing Architecture
+      <Separator />
+
+      {/* Plain Public Payroll vs. VeilPay Comparison Table */}
+      <InView>
+        <section className="py-12 space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+            <div>
+              <div className="eyebrow">Side-by-Side Comparison</div>
+              <h2 className="font-display text-2xl sm:text-3xl font-normal text-ink mt-1">
+                Plain public payroll vs. VeilPay
+              </h2>
             </div>
-            <h2 className="text-2xl font-bold text-white mt-1">
-              Why Each Stellar 2026 Primitive Is Load-Bearing
-            </h2>
-            <p className="text-sm text-slate-400 mt-1">
-              Remove any one of these four Stellar primitives and VeilPay&apos;s core workflow stops working.
-            </p>
+            <span className="provenance">
+              settled on Stellar Testnet · zero mocks
+            </span>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-sm">
-              <thead>
-                <tr className="border-b border-ink-800 text-xs font-mono uppercase text-slate-400">
-                  <th className="py-3 pr-4">Stellar 2026 Primitive</th>
-                  <th className="py-3 pr-4">What It Does in VeilPay</th>
-                  <th className="py-3 pr-4">What Breaks If Removed</th>
-                  <th className="py-3">Live Testnet Contract</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-ink-800/80 text-xs sm:text-sm">
+          <div className="rounded-md border border-hairline bg-paper-raised">
+            <Table>
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead className="w-[180px]">Dimension</TableHead>
+                  <TableHead>Plain Public Payroll / Wires</TableHead>
+                  <TableHead>VeilPay on Stellar</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {comparisonRows.map((row) => (
+                  <TableRow key={row.dimension}>
+                    <TableCell className="font-medium text-ink whitespace-nowrap">
+                      {row.dimension}
+                    </TableCell>
+                    <TableCell className="text-ink-muted">{row.plain}</TableCell>
+                    <TableCell className="text-ink font-medium">{row.veilpay}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        </section>
+      </InView>
+
+      <Separator />
+
+      {/* Load-Bearing Stellar 2026 Primitives Table */}
+      <InView>
+        <section className="py-12 space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+            <div>
+              <div className="eyebrow">Load-Bearing Architecture</div>
+              <h2 className="font-display text-2xl sm:text-3xl font-normal text-ink mt-1">
+                Why each Stellar 2026 primitive is essential
+              </h2>
+            </div>
+            <span className="provenance">
+              deployments/testnet.json · 4 core primitives
+            </span>
+          </div>
+
+          <div className="rounded-md border border-hairline bg-paper-raised">
+            <Table>
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead>Stellar 2026 Primitive</TableHead>
+                  <TableHead>What It Does</TableHead>
+                  <TableHead>What Breaks If Removed</TableHead>
+                  <TableHead className="whitespace-nowrap">Live Contract</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {loadBearingPrimitives.map((row) => (
-                  <tr key={row.primitive} className="align-top">
-                    <td className="py-3.5 pr-4 font-semibold text-white whitespace-nowrap">
+                  <TableRow key={row.primitive}>
+                    <TableCell className="font-semibold text-ink">
                       {row.primitive}
-                    </td>
-                    <td className="py-3.5 pr-4 text-slate-300">{row.role}</td>
-                    <td className="py-3.5 pr-4 text-rose-300/90">{row.ifRemoved}</td>
-                    <td className="py-3.5 whitespace-nowrap">
+                    </TableCell>
+                    <TableCell className="text-ink-muted">{row.role}</TableCell>
+                    <TableCell className="text-rejected">{row.ifRemoved}</TableCell>
+                    <TableCell className="whitespace-nowrap">
                       <a
                         href={explorerContractUrl(row.id)}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex items-center gap-1 font-mono text-xs text-cyan-300 hover:underline"
+                        className="inline-flex items-center gap-1 font-mono text-xs text-ink underline-offset-4 hover:underline tnum"
                       >
                         {row.contract} ({shortAddress(row.id, 4, 4)})
-                        <ExternalLink className="h-3 w-3" />
+                        <ExternalLink className="h-3 w-3 text-ink-muted" />
                       </a>
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
-        </div>
-      </section>
+        </section>
+      </InView>
 
-      {/* 01 -> 04 Mechanism Walkthrough */}
-      <section className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
-        <div className="mb-6">
-          <div className="font-mono text-xs uppercase tracking-wider text-cyan-400">
-            How It Works (01 → 04)
-          </div>
-          <h2 className="text-2xl font-bold text-white mt-1">
-            Every Step Backed by a Real Testnet Transaction
-          </h2>
-        </div>
+      <Separator />
 
-        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {[
-            {
-              step: "01",
-              title: "Deposit & Earn Yield",
-              icon: TrendingUp,
-              desc: "Employer funds the TreasuryVault and supplies idle cash into the live Blend Capital v2 Testnet pool.",
-              receiptLabel: "Blend Supply Tx",
-              receiptTx: PHASE1_EVIDENCE.transactions.step1_deploy_blend_v2,
-            },
-            {
-              step: "02",
-              title: "Lock Spending Limits",
-              icon: Building2,
-              desc: "Employer Smart Account installs PayrollPolicy enforcing rolling cycle caps and an explicit contractor allowlist.",
-              receiptLabel: "Policy Install Tx",
-              receiptTx: PHASE1_EVIDENCE.transactions.step2_install_policy,
-            },
-            {
-              step: "03",
-              title: "Pay Privately",
-              icon: Lock,
-              desc: "PayrollToken sends confidential transfers and records immutable encrypted receipts automatically on each payday.",
-              receiptLabel: "Period 3 Receipt Tx",
-              receiptTx: PHASE1_EVIDENCE.transactions.step3_payroll_period_3,
-            },
-            {
-              step: "04",
-              title: "Prove Income in 1 Click",
-              icon: FileCheck2,
-              desc: "Landlord or lender verifies the worker's ZK income proof directly against on-chain receipts—zero wallet needed.",
-              receiptLabel: "On-Chain Verify Tx",
-              receiptTx: PHASE1_EVIDENCE.transactions.step5_verify_income_zk,
-            },
-          ].map((item) => {
-            const Icon = item.icon;
-            return (
-              <div
-                key={item.step}
-                className="rounded-2xl border border-ink-800 bg-ink-900/80 p-5 flex flex-col justify-between"
-              >
-                <div>
-                  <div className="flex items-center justify-between">
-                    <span className="font-mono text-xs font-bold text-cyan-400">{item.step}</span>
-                    <Icon className="h-4 w-4 text-slate-400" />
-                  </div>
-                  <h3 className="text-base font-semibold text-white mt-3">{item.title}</h3>
-                  <p className="text-xs text-slate-400 leading-relaxed mt-2">{item.desc}</p>
-                </div>
-                <a
-                  href={explorerTxUrl(item.receiptTx)}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="mt-4 pt-3 border-t border-ink-800 flex items-center justify-between font-mono text-[11px] text-cyan-300 hover:underline"
-                >
-                  <span>{item.receiptLabel}</span>
-                  <span className="inline-flex items-center gap-1">
-                    {shortAddress(item.receiptTx, 6, 4)}
-                    <ExternalLink className="h-3 w-3" />
-                  </span>
-                </a>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* Sustainable Business Model & Willingness to Pay */}
-      <section className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
-        <div className="rounded-2xl border border-ink-700 bg-ink-900/90 p-6 sm:p-8">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b border-ink-800">
+      {/* Sustainable Business Model */}
+      <InView>
+        <section className="py-12 space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
             <div>
-              <div className="font-mono text-xs uppercase tracking-wider text-emerald-400">
-                Sustainable Business Model &amp; Willingness to Pay
-              </div>
-              <h2 className="text-2xl font-bold text-white mt-1">
-                Who Pays for VeilPay—and Why
+              <div className="eyebrow">Sustainable Business Model</div>
+              <h2 className="font-display text-2xl sm:text-3xl font-normal text-ink mt-1">
+                Who pays for VeilPay—and why
               </h2>
             </div>
-            <div className="font-mono text-xs text-slate-400">
-              Real SaaS + Yield Share + API revenue
-            </div>
+            <span className="provenance">
+              SaaS + Blend v2 yield share + x402-ready verification API
+            </span>
           </div>
 
-          <div className="grid md:grid-cols-2 gap-6 mt-6">
-            <div className="rounded-xl border border-ink-800 bg-ink-950/70 p-5">
+          <div className="grid md:grid-cols-2 gap-4">
+            <div className="rounded-md border border-hairline bg-paper-raised p-5 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-sm font-semibold text-white">
+                <h3 className="text-sm font-semibold text-ink">
                   1. Employers (Global Teams &amp; DAOs)
-                </span>
-                <span className="font-mono text-xs px-2.5 py-1 rounded-md bg-cyan-400/10 text-cyan-300 border border-cyan-400/30">
+                </h3>
+                <span className="font-mono text-[11px] px-2 py-0.5 rounded-sm border border-hairline-strong bg-paper-sunk text-ink tnum">
                   $10 / contractor / mo + 10% Yield Share
                 </span>
               </div>
-              <p className="text-sm text-slate-300 mt-3 leading-relaxed">
-                Flat <strong className="text-white">$10/active contractor/month</strong> plus a{" "}
-                <strong className="text-white">10% share</strong> of Blend v2 treasury float yield.
-                Employers save <strong className="text-emerald-300">80%+</strong> vs. 3–7%
+              <p className="text-sm text-ink-muted leading-relaxed">
+                Flat <strong className="text-ink">$10/active contractor/month</strong> plus a{" "}
+                <strong className="text-ink">10% share</strong> of Blend v2 treasury float yield.
+                Employers save <strong className="text-verified">80%+</strong> compared to 3–7%
                 international wire and FX fees while keeping payroll confidential on-chain.
               </p>
+              <div className="provenance">
+                revenue anchor · TreasuryVault + Blend Capital v2
+              </div>
             </div>
 
-            <div className="rounded-xl border border-ink-800 bg-ink-950/70 p-5">
+            <div className="rounded-md border border-hairline bg-paper-raised p-5 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-sm font-semibold text-white">
+                <h3 className="text-sm font-semibold text-ink">
                   2. Verifiers (Landlords, Lenders, Visa Desks)
-                </span>
-                <span className="font-mono text-xs px-2.5 py-1 rounded-md bg-emerald-400/10 text-emerald-300 border border-emerald-400/30">
+                </h3>
+                <span className="font-mono text-[11px] px-2 py-0.5 rounded-sm border border-verified/25 bg-verified-tint text-verified tnum">
                   $0.50 – $2.00 / Attestation (x402-Ready)
                 </span>
               </div>
-              <p className="text-sm text-slate-300 mt-3 leading-relaxed">
-                Pay-per-verification API (<strong className="text-white">$0.50–$2.00</strong> per
+              <p className="text-sm text-ink-muted leading-relaxed">
+                Pay-per-verification API (<strong className="text-ink">$0.50–$2.00</strong> per
                 attestation, x402-ready) replacing slow HR letters and forgeable PDF paystubs with
                 instant, cryptographically anchored income proofs.
               </p>
+              <div className="provenance">
+                revenue anchor · IncomeVerifier + GET /api/attestation
+              </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+      </InView>
 
-      {/* All 9 Deployed Testnet Contracts Strip */}
-      <section className="border-t border-ink-800 bg-ink-900/50 py-8 mt-4">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-            <div className="text-xs font-mono uppercase tracking-wider text-slate-400">
-              All 9 Live Stellar Testnet Contracts (Zero-Config Registry in web/src/lib/contracts.ts)
+      <Separator />
+
+      {/* Clean 9-Contract Registry Table */}
+      <InView>
+        <section className="py-12 space-y-5">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <div className="eyebrow">Zero-Config Testnet Registry</div>
+              <h2 className="font-display text-2xl sm:text-3xl font-normal text-ink mt-1">
+                All 9 deployed Stellar Testnet contracts
+              </h2>
             </div>
-            <StatusBadge status="live" detail="9 contracts" />
+            <div className="flex items-center gap-2">
+              <StatusBadge status="live" detail="9 contracts" />
+              <span className="provenance">web/src/lib/contracts.ts</span>
+            </div>
           </div>
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-            {DEPLOYED_CONTRACT_LIST.map((c) => (
-              <a
-                key={c.key}
-                href={explorerContractUrl(c.id)}
-                target="_blank"
-                rel="noreferrer"
-                className="group rounded-xl border border-ink-800 bg-ink-950/80 p-3 hover:border-cyan-400/50 transition-colors"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-slate-100 group-hover:text-cyan-300">
-                    {c.name}
-                  </span>
-                  <span className="font-mono text-[10px] text-slate-500">{c.category}</span>
-                </div>
-                <div className="text-[11px] text-slate-400 mt-0.5">{c.role}</div>
-                <div className="flex items-center justify-between font-mono text-[11px] text-cyan-400/90 mt-1.5">
-                  <span>{shortAddress(c.id, 8, 6)}</span>
-                  <ExternalLink className="h-3 w-3 text-slate-500 group-hover:text-cyan-300" />
-                </div>
-              </a>
-            ))}
+
+          <div className="rounded-md border border-hairline bg-paper-raised">
+            <Table>
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead>Contract</TableHead>
+                  <TableHead>Layer</TableHead>
+                  <TableHead>Role</TableHead>
+                  <TableHead>Contract ID</TableHead>
+                  <TableHead className="text-right">Inspect</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {DEPLOYED_CONTRACT_LIST.map((c) => (
+                  <TableRow key={c.key}>
+                    <TableCell className="font-semibold text-ink whitespace-nowrap">
+                      {c.name}
+                    </TableCell>
+                    <TableCell className="font-mono text-[11px] text-ink-muted whitespace-nowrap">
+                      {c.category}
+                    </TableCell>
+                    <TableCell className="text-ink-muted">{c.role}</TableCell>
+                    <TableCell className="font-mono text-xs text-ink whitespace-nowrap tnum">
+                      {shortAddress(c.id, 8, 6)}
+                    </TableCell>
+                    <TableCell className="text-right whitespace-nowrap">
+                      <div className="inline-flex items-center gap-1.5">
+                        <CopyButton
+                          value={c.id}
+                          toastMessage={`Copied ${c.name} contract ID`}
+                        />
+                        <a
+                          href={explorerContractUrl(c.id)}
+                          target="_blank"
+                          rel="noreferrer"
+                          aria-label={`Inspect ${c.name} on Stellar Expert`}
+                          className="inline-flex items-center gap-1 rounded-sm border border-hairline-strong bg-paper-raised px-2 py-1 font-mono text-[11px] text-ink-muted hover:border-ink/40 hover:text-ink transition-colors"
+                        >
+                          <span>Explorer</span>
+                          <ExternalLink className="h-3 w-3" />
+                        </a>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
           </div>
-        </div>
-      </section>
+          <div className="provenance">
+            deployments/testnet.json · rpc {TESTNET_CONFIG.rpc_url}
+          </div>
+        </section>
+      </InView>
     </div>
   );
 }

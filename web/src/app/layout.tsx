@@ -1,11 +1,20 @@
 import type { Metadata } from "next";
-import { Space_Grotesk, JetBrains_Mono } from "next/font/google";
+import { Inter, Newsreader, JetBrains_Mono } from "next/font/google";
+import { Toaster } from "sonner";
 import "./globals.css";
 import { Navbar } from "@/components/Navbar";
+import { TooltipProvider } from "@/components/ui/tooltip";
 
-const spaceGrotesk = Space_Grotesk({
+const inter = Inter({
   subsets: ["latin"],
   variable: "--font-sans",
+  display: "swap",
+});
+
+const newsreader = Newsreader({
+  subsets: ["latin"],
+  variable: "--font-display",
+  style: ["normal", "italic"],
   display: "swap",
 });
 
@@ -27,21 +36,46 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${spaceGrotesk.variable} ${jetbrainsMono.variable}`}>
-      <body className="font-sans antialiased min-h-screen flex flex-col bg-ink-950 text-slate-200">
-        <Navbar />
-        <main className="flex-1">{children}</main>
-        <footer className="border-t border-ink-800 bg-ink-950/90 py-8 mt-16">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-slate-400">
-            <div>
-              <span className="font-semibold text-slate-200">VeilPay</span> · Live on Stellar
-              Testnet (Protocol 30 BN254 UltraHonk · OpenZeppelin v0.8.0 · Blend Capital v2)
+    <html
+      lang="en"
+      className={`${inter.variable} ${newsreader.variable} ${jetbrainsMono.variable}`}
+    >
+      <body className="font-sans antialiased min-h-screen flex flex-col bg-paper text-ink">
+        <TooltipProvider delayDuration={180}>
+          <Navbar />
+          <main className="flex-1">{children}</main>
+          <footer className="border-t border-hairline bg-paper py-8 mt-16">
+            <div className="max-w-[1160px] mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-ink-muted">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span className="font-mono font-semibold tracking-[0.14em] text-ink">
+                  VEILPAY
+                </span>
+                <span className="text-hairline-strong">·</span>
+                <span>
+                  Stellar Testnet · Protocol 30 BN254 UltraHonk · OpenZeppelin v0.8.0 · Blend
+                  Capital v2
+                </span>
+              </div>
+              <div className="provenance">
+                Zero mocks · live RPC reads via soroban-testnet.stellar.org
+              </div>
             </div>
-            <div className="font-mono text-[11px] text-slate-500">
-              Zero mocked data · Live RPC reads via soroban-testnet.stellar.org
-            </div>
-          </div>
-        </footer>
+          </footer>
+          <Toaster
+            position="bottom-right"
+            toastOptions={{
+              style: {
+                background: "#FFFFFF",
+                color: "#111110",
+                border: "1px solid #D6D3D1",
+                borderRadius: "6px",
+                fontFamily: "var(--font-sans)",
+                fontSize: "13px",
+                boxShadow: "0 4px 14px rgba(17, 17, 16, 0.08)",
+              },
+            }}
+          />
+        </TooltipProvider>
       </body>
     </html>
   );

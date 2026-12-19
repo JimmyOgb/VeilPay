@@ -1,99 +1,136 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ShieldCheck, Terminal, Shield, BookOpen } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
+import { RPC_URL } from "@/lib/config";
 
-const NAV_ITEMS = [
-  { href: "/", label: "Overview" },
-  { href: "/app", label: "Console" },
-  { href: "/proof", label: "ZK Verifier" },
+const NAV_LINKS = [
+  { href: "/app", label: "App" },
+  { href: "/proof", label: "Proof" },
   { href: "/tutorial", label: "Tutorial" },
 ];
 
+const GITHUB_URL = "https://github.com/JimmyOgb/VeilPay";
+
 export function Navbar() {
   const pathname = usePathname();
+  const [latestLedger, setLatestLedger] = useState<number | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    async function pollLedger() {
+      try {
+        const res = await fetch(RPC_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            jsonrpc: "2.0",
+            id: 1,
+            method: "getLatestLedger",
+          }),
+        });
+        if (!res.ok) return;
+        const json = (await res.json()) as {
+          result?: { sequence?: number };
+        };
+        if (active && typeof json.result?.sequence === "number") {
+          setLatestLedger(json.result.sequence);
+        }
+      } catch {
+        // Silent fail-closed: pill stays on "Testnet" without fabricating a ledger number
+      }
+    }
+    void pollLedger();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-ink-800/90 bg-ink-950/85 backdrop-blur-md">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-        <Link href="/" className="flex items-center gap-2.5 shrink-0">
-          <div className="h-8 w-8 rounded-lg bg-gradient-to-br from-cyan-400/20 to-emerald-400/20 border border-cyan-400/40 flex items-center justify-center">
-            <Shield className="h-4 w-4 text-cyan-300" />
-          </div>
-          <div className="flex flex-col">
-            <span className="font-semibold tracking-tight text-slate-100 leading-none">
-              VeilPay
-            </span>
-            <span className="font-mono text-[10px] text-cyan-400/90 mt-0.5">
-              STELLAR TESTNET
-            </span>
-          </div>
-        </Link>
+    <header className="sticky top-0 z-40 border-b border-hairline bg-paper/95 backdrop-blur-sm">
+      <div className="max-w-[1160px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
+        <div className="flex items-center gap-6 min-w-0">
+          <Link
+            href="/"
+            className="font-mono text-sm font-semibold tracking-[0.18em] text-ink shrink-0"
+          >
+            VEILPAY
+          </Link>
 
-        <nav className="hidden md:flex items-center gap-1">
-          {NAV_ITEMS.map((item) => {
+          <nav className="hidden md:flex items-center gap-1" aria-label="Primary">
+            {NAV_LINKS.map((item) => {
+              const active = pathname === item.href;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={`px-2.5 py-1 rounded-sm text-xs font-medium transition-colors ${
+                    active
+                      ? "bg-paper-sunk text-ink border border-hairline-strong"
+                      : "text-ink-muted hover:text-ink"
+                  }`}
+                >
+                  {item.label}
+                </Link>
+              );
+            })}
+            <a
+              href={GITHUB_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-sm text-xs font-medium text-ink-muted hover:text-ink transition-colors"
+            >
+              GitHub
+              <ArrowUpRight className="h-3 w-3" />
+            </a>
+          </nav>
+        </div>
+
+        {/* Live Testnet Ledger Pill */}
+        <div className="inline-flex items-center gap-2 rounded-sm border border-hairline bg-paper-raised px-2.5 py-1 font-mono text-[11px] text-ink-muted tnum shrink-0">
+          <span className="h-1.5 w-1.5 rounded-full bg-verified animate-pulse-dot" />
+          <span className="hidden sm:inline">Stellar Testnet</span>
+          <span className="sm:hidden">Testnet</span>
+          {latestLedger ? (
+            <>
+              <span className="text-hairline-strong">·</span>
+              <span className="text-ink font-medium">#{latestLedger}</span>
+            </>
+          ) : null}
+        </div>
+      </div>
+
+      {/* Compact mobile nav bar */}
+      <div className="md:hidden border-t border-hairline px-4 py-1.5 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1">
+          {NAV_LINKS.map((item) => {
             const active = pathname === item.href;
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                className={`px-3.5 py-2 rounded-lg text-sm font-medium transition-colors ${
+                className={`px-2.5 py-1 rounded-sm text-xs font-medium ${
                   active
-                    ? "bg-ink-800 text-cyan-300 border border-ink-700"
-                    : "text-slate-400 hover:text-slate-100 hover:bg-ink-900"
+                    ? "bg-paper-sunk text-ink border border-hairline-strong"
+                    : "text-ink-muted hover:text-ink"
                 }`}
               >
                 {item.label}
               </Link>
             );
           })}
-        </nav>
-
-        <div className="flex items-center gap-2">
-          <Link
-            href="/tutorial"
-            className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-ink-700 bg-ink-900 text-slate-300 hover:text-white transition-colors"
-          >
-            <BookOpen className="h-3.5 w-3.5" />
-            <span>Tutorial</span>
-          </Link>
-          <Link
-            href="/proof"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-emerald-500/40 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20 transition-colors"
-          >
-            <ShieldCheck className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Verify Proof</span>
-            <span className="sm:hidden">Proof</span>
-          </Link>
-          <Link
-            href="/app"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-cyan-400 text-ink-950 hover:bg-cyan-300 transition-colors"
-          >
-            <Terminal className="h-3.5 w-3.5" />
-            <span>Launch App</span>
-          </Link>
         </div>
-      </div>
-
-      {/* Mobile nav strip */}
-      <div className="md:hidden border-t border-ink-800/70 px-4 py-2 flex items-center gap-2 overflow-x-auto">
-        {NAV_ITEMS.map((item) => {
-          const active = pathname === item.href;
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={`px-3 py-1 rounded-md text-xs font-medium whitespace-nowrap ${
-                active
-                  ? "bg-ink-800 text-cyan-300 border border-ink-700"
-                  : "text-slate-400 hover:text-slate-100"
-              }`}
-            >
-              {item.label}
-            </Link>
-          );
-        })}
+        <a
+          href={GITHUB_URL}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-ink-muted hover:text-ink"
+        >
+          GitHub
+          <ArrowUpRight className="h-3 w-3" />
+        </a>
       </div>
     </header>
   );

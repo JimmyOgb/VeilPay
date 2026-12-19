@@ -1,12 +1,7 @@
+"use client";
+
 import Link from "next/link";
-import {
-  ArrowRight,
-  BookOpen,
-  ShieldCheck,
-  Terminal,
-  ExternalLink,
-  Cpu,
-} from "lucide-react";
+import { ArrowRight, ExternalLink, ShieldCheck } from "lucide-react";
 import {
   DEMO_CONTRACTOR_ADDRESS,
   PHASE1_EVIDENCE,
@@ -14,165 +9,184 @@ import {
   explorerTxUrl,
 } from "@/lib/config";
 import { StatusBadge } from "@/components/StatusBadge";
+import { CopyButton } from "@/components/CopyButton";
+import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
 
 export default function TutorialPage() {
   const steps = [
     {
       num: "01",
       time: "0:00 – 0:15",
-      title: "Inspect Live Stellar Testnet Telemetry on /",
-      body: "Open the homepage to see live RPC reads directly from our deployed TreasuryVault (500 XLM deposited, 200 XLM earning yield in Blend Capital v2), PayrollToken (3 encrypted pay periods), and IncomeVerifier (verified attestation at Ledger #6332358+).",
+      title: "Inspect live Stellar Testnet telemetry on /",
+      body: "Open the landing page to inspect live RPC reads directly from our deployed TreasuryVault (500 XLM deposited, 200 XLM earning yield in Blend Capital v2), PayrollToken (3 encrypted pay periods), and IncomeVerifier (verified attestation at Ledger #6332358+).",
       ctaLabel: "Open Overview",
       ctaHref: "/",
     },
     {
       num: "02",
       time: "0:15 – 0:35",
-      title: "Explore Employer Float & Generate a Real ZK Proof on /app",
-      body: "Stay in Read-Only Live Testnet Explorer mode (no wallet needed). Inspect the Blend v2 vault position and PayrollPolicy rules, then switch to the Contractor Private Inbox tab (Adaeze Okonkwo), keep threshold 6,000 (or try 7,400), and click 'Generate Real UltraHonk Proof' to run Noir + Barretenberg 0.87.0 live.",
-      ctaLabel: "Launch Console",
+      title: "Explore employer float & generate a real ZK proof on /app",
+      body: "Stay in Read-Only Live Testnet Explorer mode (zero wallet needed). Inspect the Blend v2 vault position and PayrollPolicy guardrails, then switch to the Contractor Private Inbox tab (Adaeze Okonkwo), keep threshold 6,000 (or try 7,400), and click 'Generate Real UltraHonk Proof' to run Noir + Barretenberg 0.87.0 live.",
+      ctaLabel: "Open Console",
       ctaHref: "/app",
     },
     {
       num: "03",
       time: "0:35 – 0:50",
-      title: "Verify On-Chain & Click 'Try to Break It' on /proof",
-      body: "Send your proof straight to /proof (or use the preloaded Phase 1 Testnet proof bundle) and click 'Verify On-Chain via Soroban RPC'. Then click 'Run All 4 Live Checks' to watch live Testnet contracts reject threshold=8000 with Error(Contract, #3604), amount=50000 with false, and attacker=100 with false.",
-      ctaLabel: "Open ZK Verifier",
+      title: "Verify on-chain & run 'Try to Break It' on /proof",
+      body: "Send your proof straight to /proof (or use the preloaded Phase 1 Testnet proof bundle) and click 'Verify On-Chain via Soroban RPC'. Then click 'Run All 4 Live Checks' to watch deployed Testnet contracts reject threshold=8000 with Error(Contract, #3604), amount=50000 with false, and attacker=100 with false.",
+      ctaLabel: "Open Verifier",
       ctaHref: "/proof",
     },
     {
       num: "04",
       time: "0:50 – 1:00",
-      title: "Query Live JSON Agent Endpoints or Inspect Stellar Expert",
-      body: "AI agents and backend verifiers can call GET /api/policy-check and GET /api/attestation for fail-closed JSON proofs backed by live Soroban Testnet RPC, or inspect every settled transaction directly on Stellar Expert.",
+      title: "Query live JSON agent endpoints or inspect Stellar Expert",
+      body: "Automated agents and backend verifiers can call GET /api/policy-check and GET /api/attestation for fail-closed JSON proofs backed by live Soroban Testnet RPC, or inspect every settled transaction directly on Stellar Expert.",
       ctaLabel: "Inspect Live ZK Tx",
       ctaHref: explorerTxUrl(PHASE1_EVIDENCE.transactions.step5_verify_income_zk),
       external: true,
     },
   ];
 
+  const commands = [
+    {
+      id: "policy-check",
+      title: "Live Policy Guardrail API (GET /api/policy-check)",
+      provenance: "fail-closed JSON · PayrollPolicy::can_execute",
+      cmd: `curl "https://veilpay-dusky.vercel.app/api/policy-check?recipient=${DEMO_CONTRACTOR_ADDRESS}&amount=2400"\ncurl "https://veilpay-dusky.vercel.app/api/policy-check?recipient=${DEMO_CONTRACTOR_ADDRESS}&amount=50000"`,
+    },
+    {
+      id: "attestation",
+      title: "Live Income Attestation API (GET /api/attestation)",
+      provenance: "fail-closed JSON · IncomeVerifier::get_attestation",
+      cmd: `curl "https://veilpay-dusky.vercel.app/api/attestation?recipient=${DEMO_CONTRACTOR_ADDRESS}&threshold=6000"`,
+    },
+    {
+      id: "cargo-test",
+      title: "Rust Unit & Adversarial Contract Tests (8/8)",
+      provenance: "contracts/workspace · cargo test",
+      cmd: `cargo test --workspace`,
+    },
+    {
+      id: "e2e-testnet",
+      title: "Full Live Stellar Testnet Deploy & 5-Step E2E Proof",
+      provenance: "scripts/run-e2e-testnet.sh · deployments/testnet.json",
+      cmd: `./scripts/run-e2e-testnet.sh`,
+    },
+  ];
+
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10 space-y-8">
-      <div className="space-y-3 pb-6 border-b border-ink-800">
+    <div className="max-w-[960px] mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-8">
+      {/* Header */}
+      <div className="space-y-2.5 pb-6 border-b border-hairline">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-wider text-cyan-400">
-            <BookOpen className="h-4 w-4" />
-            60-Second Judge Walkthrough
-          </span>
+          <span className="eyebrow">60-Second Judge Walkthrough</span>
           <StatusBadge status="live" detail="zero wallet required" />
         </div>
-        <h1 className="text-3xl sm:text-4xl font-bold text-white">
-          How to Verify VeilPay End-to-End in 60 Seconds
+        <h1 className="font-display text-3xl sm:text-4xl font-normal text-ink">
+          How to verify VeilPay end-to-end in 60 seconds
         </h1>
-        <p className="text-sm sm:text-base text-slate-300 max-w-2xl">
-          Every number, receipt commitment, and adversarial rejection in VeilPay comes live from{" "}
-          <span className="font-mono text-cyan-300">{TESTNET_CONFIG.rpc_url}</span>. Follow these
-          four steps to audit the entire stack without installing a wallet or setting up{" "}
-          <span className="font-mono">.env</span> files.
+        <p className="text-sm sm:text-base text-ink-muted max-w-2xl leading-relaxed">
+          Every number, receipt commitment, and adversarial rejection in VeilPay comes live
+          from <span className="font-mono text-ink">{TESTNET_CONFIG.rpc_url}</span>. Follow
+          this numbered checklist to audit all four layers without installing a wallet or
+          configuring <span className="font-mono text-ink">.env</span> files.
         </p>
       </div>
 
-      {/* 4 Timed Steps */}
-      <div className="space-y-4">
+      {/* 01 -> 04 Numbered Editorial Checklist */}
+      <div className="border-t border-hairline divide-y divide-hairline">
         {steps.map((s) => (
           <div
             key={s.num}
-            className="rounded-2xl border border-ink-800 bg-ink-900/90 p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+            className="py-5 grid md:grid-cols-12 gap-4 items-start"
           >
-            <div className="space-y-1.5 max-w-2xl">
-              <div className="flex items-center gap-2.5 font-mono text-xs">
-                <span className="px-2 py-0.5 rounded bg-cyan-400/15 text-cyan-300 font-bold">
-                  STEP {s.num}
-                </span>
-                <span className="text-slate-400">{s.time}</span>
-              </div>
-              <h2 className="text-lg font-semibold text-white">{s.title}</h2>
-              <p className="text-sm text-slate-300 leading-relaxed">{s.body}</p>
+            <div className="md:col-span-2 flex md:flex-col items-baseline gap-2">
+              <span className="font-mono text-xs font-semibold text-ink tnum">
+                {s.num}
+              </span>
+              <span className="provenance">{s.time}</span>
             </div>
 
-            {s.external ? (
-              <a
-                href={s.ctaHref}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-cyan-400/40 bg-cyan-400/10 text-cyan-300 text-xs font-semibold hover:bg-cyan-400/20 transition-colors shrink-0 self-start sm:self-center"
-              >
-                {s.ctaLabel}
-                <ExternalLink className="h-3.5 w-3.5" />
-              </a>
-            ) : (
-              <Link
-                href={s.ctaHref}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-cyan-400 text-ink-950 text-xs font-semibold hover:bg-cyan-300 transition-colors shrink-0 self-start sm:self-center"
-              >
-                {s.ctaLabel}
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-            )}
+            <div className="md:col-span-7 space-y-1.5">
+              <h2 className="text-base font-semibold text-ink">{s.title}</h2>
+              <p className="text-sm text-ink-muted leading-relaxed">{s.body}</p>
+            </div>
+
+            <div className="md:col-span-3 flex md:justify-end">
+              {s.external ? (
+                <Button asChild variant="outline" size="sm">
+                  <a href={s.ctaHref} target="_blank" rel="noreferrer">
+                    {s.ctaLabel}
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </a>
+                </Button>
+              ) : (
+                <Button asChild size="sm">
+                  <Link href={s.ctaHref}>
+                    {s.ctaLabel}
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                </Button>
+              )}
+            </div>
           </div>
         ))}
       </div>
 
-      {/* Agent & Local Verification Commands */}
-      <div className="grid md:grid-cols-2 gap-6">
-        <div className="rounded-2xl border border-ink-800 bg-ink-900/80 p-6 space-y-3">
-          <div className="inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-wider text-emerald-400">
-            <Cpu className="h-4 w-4" />
-            Live AI Agent JSON Endpoints
-          </div>
-          <p className="text-xs text-slate-400">
-            Documented in root <span className="font-mono text-slate-200">SKILL.md</span>. Both
-            endpoints execute live Soroban Testnet RPC reads and fail closed on invalid input or RPC
-            errors.
-          </p>
-          <pre className="rounded-xl border border-ink-800 bg-ink-950 p-3 font-mono text-[11px] text-cyan-200 overflow-x-auto">
-{`# Check PayrollPolicy guardrail (allowed vs over-cap)
-curl "/api/policy-check?recipient=${DEMO_CONTRACTOR_ADDRESS}&amount=2400"
-curl "/api/policy-check?recipient=${DEMO_CONTRACTOR_ADDRESS}&amount=50000"
+      <Separator />
 
-# Check live on-chain ZK Income Attestation
-curl "/api/attestation?recipient=${DEMO_CONTRACTOR_ADDRESS}&threshold=6000"`}
-          </pre>
+      {/* Copyable Verification Commands */}
+      <section className="space-y-4">
+        <div>
+          <div className="eyebrow">Direct CLI &amp; Agent Verification</div>
+          <h2 className="font-display text-2xl font-normal text-ink mt-1">
+            Reproducible one-click commands
+          </h2>
         </div>
 
-        <div className="rounded-2xl border border-ink-800 bg-ink-900/80 p-6 space-y-3">
-          <div className="inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-wider text-cyan-400">
-            <Terminal className="h-4 w-4" />
-            Zero-Config Local Run &amp; Tests
-          </div>
-          <p className="text-xs text-slate-400">
-            All 9 Testnet contract IDs are baked into{" "}
-            <span className="font-mono text-slate-200">web/src/lib/contracts.ts</span>.
-          </p>
-          <pre className="rounded-xl border border-ink-800 bg-ink-950 p-3 font-mono text-[11px] text-slate-200 overflow-x-auto">
-{`# 1. Run 8 Rust unit + adversarial contract tests
-cargo test --workspace
-
-# 2. Launch zero-config Next.js frontend
-cd web && npm install && npm run dev
-
-# 3. Optional: re-run full live Testnet deploy + E2E
-./scripts/run-e2e-testnet.sh`}
-          </pre>
+        <div className="grid md:grid-cols-2 gap-4">
+          {commands.map((item) => (
+            <div
+              key={item.id}
+              className="rounded-md border border-hairline bg-paper-raised p-4 flex flex-col justify-between gap-3"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <h3 className="text-xs font-semibold text-ink">{item.title}</h3>
+                  <div className="provenance mt-0.5">{item.provenance}</div>
+                </div>
+                <CopyButton
+                  value={item.cmd}
+                  label="Copy"
+                  toastMessage={`Copied ${item.title}`}
+                  className="shrink-0"
+                />
+              </div>
+              <pre className="rounded-sm border border-hairline bg-paper p-3 font-mono text-[11px] text-ink overflow-x-auto tnum">
+                {item.cmd}
+              </pre>
+            </div>
+          ))}
         </div>
-      </div>
+      </section>
 
+      {/* Bottom CTAs */}
       <div className="flex flex-wrap items-center gap-3 pt-2">
-        <Link
-          href="/app"
-          className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-cyan-400 text-ink-950 font-semibold text-sm hover:bg-cyan-300 transition-colors"
-        >
-          Launch App
-          <ArrowRight className="h-4 w-4" />
-        </Link>
-        <Link
-          href="/proof"
-          className="inline-flex items-center gap-2 px-5 py-3 rounded-xl border border-emerald-500/40 bg-emerald-500/10 text-emerald-300 font-semibold text-sm hover:bg-emerald-500/20 transition-colors"
-        >
-          <ShieldCheck className="h-4 w-4" />
-          Open Zero-Wallet ZK Verifier
-        </Link>
+        <Button asChild size="lg">
+          <Link href="/proof">
+            <ShieldCheck className="h-4 w-4" />
+            Verify live proof
+          </Link>
+        </Button>
+        <Button asChild variant="outline" size="lg">
+          <Link href="/app">
+            Open console
+            <ArrowRight className="h-4 w-4" />
+          </Link>
+        </Button>
       </div>
     </div>
   );

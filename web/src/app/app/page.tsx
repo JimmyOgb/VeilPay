@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import NumberFlow from "@number-flow/react";
+import { toast } from "sonner";
 import { Address, nativeToScVal } from "@stellar/stellar-sdk";
 import {
   Building2,
@@ -11,12 +13,10 @@ import {
   RefreshCw,
   ExternalLink,
   Lock,
-  Sparkles,
   CheckCircle2,
   AlertTriangle,
   ArrowRight,
   ShieldAlert,
-  TrendingUp,
   Play,
 } from "lucide-react";
 import {
@@ -26,12 +26,12 @@ import {
   DEMO_PERSONA,
   PHASE1_EVIDENCE,
   PHASE1_PROOF_FIXTURE,
+  STROOPS_PER_XLM,
   TESTNET_CONFIG,
   explorerAccountUrl,
   explorerContractUrl,
   explorerTxUrl,
   formatRawStroops,
-  formatStroopsToXlm,
   shortAddress,
 } from "@/lib/config";
 import {
@@ -49,8 +49,18 @@ import {
   type WalletSession,
 } from "@/lib/wallets";
 import { StatusBadge } from "@/components/StatusBadge";
-
-type TabId = "employer" | "contractor";
+import { CopyButton } from "@/components/CopyButton";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Separator } from "@/components/ui/separator";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 
 interface GeneratedProofState {
   threshold: number;
@@ -60,9 +70,13 @@ interface GeneratedProofState {
   durationMs: number;
 }
 
+function stroopsToNumber(stroops: string | undefined): number | null {
+  if (!stroops) return null;
+  return Number(BigInt(stroops)) / STROOPS_PER_XLM;
+}
+
 export default function ConsolePage() {
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState<TabId>("employer");
   const [snapshot, setSnapshot] = useState<LiveSystemSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
   const [rpcError, setRpcError] = useState<string | null>(null);
@@ -93,7 +107,7 @@ export default function ConsolePage() {
   const [generatedProof, setGeneratedProof] =
     useState<GeneratedProofState | null>(null);
 
-  // Quick "Try to Break It" inline state
+  // Inline "Try to Break It" state
   const [breakTestRunning, setBreakTestRunning] = useState<string | null>(null);
   const [breakResult, setBreakResult] = useState<{
     title: string;
@@ -102,21 +116,30 @@ export default function ConsolePage() {
     latencyMs: number;
   } | null>(null);
 
-  async function refreshChainState() {
+  async function refreshChainState(userInitiated = false) {
     setLoading(true);
     setRpcError(null);
     try {
       const data = await fetchLiveSystemSnapshot();
       setSnapshot(data);
+      if (userInitiated) {
+        toast.success(`Synced Testnet state · ledger #${data.latestLedger}`, {
+          description: "Live RPC read from soroban-testnet.stellar.org",
+        });
+      }
     } catch (err) {
-      setRpcError(err instanceof Error ? err.message : String(err));
+      const msg = err instanceof Error ? err.message : String(err);
+      setRpcError(msg);
+      if (userInitiated) {
+        toast.error("Live RPC read failed (fail-closed)", { description: msg });
+      }
     } finally {
       setLoading(false);
     }
   }
 
   useEffect(() => {
-    void refreshChainState();
+    void refreshChainState(false);
   }, []);
 
   async function handleConnectVarial() {
@@ -124,8 +147,13 @@ export default function ConsolePage() {
     try {
       const session = await connectVarialWallet();
       setWallet(session);
+      toast.success(`Connected ${session.label}`, {
+        description: shortAddress(session.publicKey || "", 8, 6),
+      });
     } catch (err) {
-      setWalletError(err instanceof Error ? err.message : String(err));
+      const msg = err instanceof Error ? err.message : String(err);
+      setWalletError(msg);
+      toast.error("Varial / Freighter unavailable", { description: msg });
     }
   }
 
@@ -134,8 +162,13 @@ export default function ConsolePage() {
     try {
       const session = await connectMetaMaskStellar();
       setWallet(session);
+      toast.success(`Connected ${session.label}`, {
+        description: shortAddress(session.publicKey || "", 8, 6),
+      });
     } catch (err) {
-      setWalletError(err instanceof Error ? err.message : String(err));
+      const msg = err instanceof Error ? err.message : String(err);
+      setWalletError(msg);
+      toast.error("MetaMask Stellar Snap unavailable", { description: msg });
     }
   }
 
@@ -146,25 +179,30 @@ export default function ConsolePage() {
       publicKey: null,
       label: "Read-Only Live Testnet Explorer",
     });
+    toast("Switched to Read-Only Live Testnet Explorer");
   }
 
-  async function executeVaultAction(action: "deposit_float" | "deploy_idle_to_yield") {
+  async function executeVaultAction(
+    action: "deposit_float" | "deploy_idle_to_yield"
+  ) {
     if (wallet.kind === "readonly" || !wallet.publicKey) {
-      setTxStatus({
-        kind: "error",
-        message:
-          "Read-Only Explorer mode active. Connect Varial (Freighter) or MetaMask (Stellar) with a funded Testnet account to sign live writes, or run the Try-to-Break-It simulations below with zero wallet.",
-      });
+      const msg =
+        "Read-Only Explorer mode active. Connect Varial (Freighter) or MetaMask (Stellar) with a funded Testnet account to sign live writes, or run the Try-to-Break-It simulations below with zero wallet.";
+      setTxStatus({ kind: "error", message: msg });
+      toast.error("Wallet required for live writes", { description: msg });
       return;
     }
 
-    setTxStatus({ kind: "pending", message: `Preparing ${action} transaction on Stellar Testnet…` });
+    setTxStatus({
+      kind: "pending",
+      message: `Preparing ${action} transaction on Stellar Testnet…`,
+    });
     try {
       const xlmVal = Number(action === "deposit_float" ? depositXlm : blendXlm);
       if (!Number.isFinite(xlmVal) || xlmVal <= 0) {
         throw new Error("Enter a positive XLM amount.");
       }
-      const stroops = BigInt(Math.round(xlmVal * 10_000_000));
+      const stroops = BigInt(Math.round(xlmVal * STROOPS_PER_XLM));
       const args =
         action === "deposit_float"
           ? [
@@ -191,12 +229,14 @@ export default function ConsolePage() {
         message: `Submitted ${action} (${sent.status}). Refreshing live RPC state…`,
         txHash: sent.hash,
       });
-      await refreshChainState();
-    } catch (err) {
-      setTxStatus({
-        kind: "error",
-        message: err instanceof Error ? err.message : String(err),
+      toast.success(`Submitted ${action} on Testnet`, {
+        description: shortAddress(sent.hash, 10, 8),
       });
+      await refreshChainState(false);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setTxStatus({ kind: "error", message: msg });
+      toast.error(`Transaction failed: ${action}`, { description: msg });
     }
   }
 
@@ -204,8 +244,9 @@ export default function ConsolePage() {
     setProving(true);
     setProveError(null);
     setGeneratedProof(null);
-    try {
-      const thresholdNum = Number(thresholdInput);
+    const thresholdNum = Number(thresholdInput);
+
+    const provePromise = (async () => {
       const res = await fetch("/api/prove", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -219,13 +260,27 @@ export default function ConsolePage() {
       if (!res.ok || !data.ok) {
         throw new Error(data.error || "Proof generation failed");
       }
-      setGeneratedProof({
+      const next: GeneratedProofState = {
         threshold: data.threshold,
         proofHex: data.proofHex,
         proofBytesLen: data.proofBytesLen,
         commitmentsHex64: data.commitmentsHex64,
         durationMs: data.durationMs,
-      });
+      };
+      setGeneratedProof(next);
+      return next;
+    })();
+
+    toast.promise(provePromise, {
+      loading: `Generating UltraHonk proof (threshold ≥ ${thresholdNum.toLocaleString()})…`,
+      success: (data) =>
+        `UltraHonk proof verified locally in ${data.durationMs.toLocaleString()} ms (${data.proofBytesLen.toLocaleString()} B)`,
+      error: (err) =>
+        `Circuit rejected witness: ${err instanceof Error ? err.message : String(err)}`,
+    });
+
+    try {
+      await provePromise;
     } catch (err) {
       setProveError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -255,20 +310,32 @@ export default function ConsolePage() {
     setBreakResult(null);
     if (kind === "overcap") {
       const res = await simulatePolicyCanExecute(DEMO_CONTRACTOR_ADDRESS, 50000);
+      const blocked = res.ok && !res.allowed;
       setBreakResult({
         title: "Over-Cap Spend (amount = 50,000 > 10,000 cap)",
-        blocked: res.ok && !res.allowed,
+        blocked,
         rawOutput: res.rawOutput,
         latencyMs: res.latencyMs,
       });
+      if (blocked) {
+        toast.error("Blocked on-chain: PayrollPolicy::can_execute -> false", {
+          description: `amount=50,000 exceeds 10,000 cap (${res.latencyMs} ms)`,
+        });
+      }
     } else if (kind === "attacker") {
       const res = await simulatePolicyCanExecute(DEMO_ATTACKER_ADDRESS, 100);
+      const blocked = res.ok && !res.allowed;
       setBreakResult({
         title: "Unlisted Attacker Recipient (amount = 100)",
-        blocked: res.ok && !res.allowed,
+        blocked,
         rawOutput: res.rawOutput,
         latencyMs: res.latencyMs,
       });
+      if (blocked) {
+        toast.error("Blocked on-chain: PayrollPolicy::can_execute -> false", {
+          description: `Unlisted recipient rejected (${res.latencyMs} ms)`,
+        });
+      }
     } else {
       const res = await simulateIncomeProofVerification({
         recipient: DEMO_CONTRACTOR_ADDRESS,
@@ -276,39 +343,49 @@ export default function ConsolePage() {
         threshold: 8000,
         proofHex: PHASE1_PROOF_FIXTURE.proof_hex,
       });
+      const blocked = !res.ok && res.errorCode === "#3604";
       setBreakResult({
         title: "Inflated Income Claim (threshold = 8,000 > 7,400)",
-        blocked: !res.ok && res.errorCode === "#3604",
+        blocked,
         rawOutput: res.rawOutput,
         latencyMs: res.latencyMs,
       });
+      if (blocked) {
+        toast.error("Blocked on-chain: Error(Contract, #3604)", {
+          description: `InvalidProof at ledger #${res.latestLedger ?? "?"} (${res.latencyMs} ms)`,
+        });
+      }
     }
     setBreakTestRunning(null);
   }
 
   const totalPrivateIncome = DEMO_PERSONA.amounts.reduce((a, b) => a + b, 0);
+  const depositedXlm = stroopsToNumber(snapshot?.vault.totalDeposited);
+  const deployedXlm = stroopsToNumber(snapshot?.vault.deployedPrincipal);
+  const idleXlm = stroopsToNumber(snapshot?.vault.idleBalance);
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-6">
-      {/* Header & Wallet Bar */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-6 border-b border-ink-800">
-        <div>
+    <div className="max-w-[1160px] mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-6">
+      {/* Header & Read-Only Explorer / Wallet Bar */}
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-6 border-b border-hairline">
+        <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-mono text-xs uppercase tracking-wider text-cyan-400">
-              VeilPay Live Console
-            </span>
+            <span className="eyebrow">VeilPay Live Console</span>
             {rpcError ? (
               <StatusBadge status="failed" detail="RPC error" />
-            ) : loading || !snapshot ? (
-              <StatusBadge status="unverified" detail="loading RPC" />
+            ) : loading && !snapshot ? (
+              <StatusBadge status="unverified" detail="syncing" />
             ) : (
-              <StatusBadge status="live" detail={`Ledger #${snapshot.latestLedger}`} />
+              <StatusBadge
+                status="live"
+                detail={snapshot ? `ledger #${snapshot.latestLedger}` : "testnet"}
+              />
             )}
           </div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-white mt-1">
+          <h1 className="font-display text-3xl sm:text-4xl font-normal text-ink">
             Employer Treasury &amp; Contractor Private Inbox
           </h1>
-          <p className="text-sm text-slate-400 mt-1">
+          <p className="text-sm text-ink-muted max-w-2xl">
             Preloaded with live Stellar Testnet contracts—inspect Blend v2 yield, policy rules,
             and encrypted pay receipts immediately with zero wallet connection.
           </p>
@@ -317,14 +394,14 @@ export default function ConsolePage() {
         <div className="flex flex-col sm:items-end gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <span
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono border ${
+              className={`inline-flex items-center gap-1.5 rounded-sm border px-2.5 py-1.5 font-mono text-[11px] tnum ${
                 wallet.kind === "readonly"
-                  ? "border-cyan-400/30 bg-cyan-400/10 text-cyan-300"
-                  : "border-emerald-400/40 bg-emerald-400/10 text-emerald-300"
+                  ? "border-hairline-strong bg-paper-sunk text-ink"
+                  : "border-verified/30 bg-verified-tint text-verified"
               }`}
             >
               {wallet.kind === "readonly" ? (
-                <Eye className="h-3.5 w-3.5" />
+                <Eye className="h-3.5 w-3.5 text-ink-muted" />
               ) : (
                 <Wallet className="h-3.5 w-3.5" />
               )}
@@ -335,143 +412,148 @@ export default function ConsolePage() {
 
             {wallet.kind === "readonly" ? (
               <>
-                <button
-                  onClick={handleConnectVarial}
-                  className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-ink-800 border border-ink-700 text-slate-100 hover:border-cyan-400/60 transition-colors"
-                >
+                <Button variant="outline" size="sm" onClick={handleConnectVarial}>
                   Connect Varial
-                </button>
-                <button
-                  onClick={handleConnectMetaMask}
-                  className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-ink-800 border border-ink-700 text-slate-100 hover:border-amber-400/60 transition-colors"
-                >
+                </Button>
+                <Button variant="outline" size="sm" onClick={handleConnectMetaMask}>
                   MetaMask (Stellar)
-                </button>
+                </Button>
               </>
             ) : (
-              <button
-                onClick={handleDisconnect}
-                className="px-3 py-1.5 rounded-lg text-xs font-medium bg-ink-900 border border-ink-700 text-slate-300 hover:text-white"
-              >
+              <Button variant="outline" size="sm" onClick={handleDisconnect}>
                 Switch to Read-Only
-              </button>
+              </Button>
             )}
 
-            <button
-              onClick={refreshChainState}
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={() => refreshChainState(true)}
               disabled={loading}
               aria-label="Refresh chain state"
-              className="p-1.5 rounded-lg border border-ink-700 bg-ink-900 text-slate-300 hover:text-white disabled:opacity-50"
             >
-              <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
-            </button>
+              <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+            </Button>
           </div>
 
           {walletError && (
-            <div className="text-xs text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-lg px-3 py-1.5 max-w-md">
+            <div className="rounded-sm border border-pending/30 bg-pending-tint px-3 py-1.5 text-xs text-pending max-w-md">
               {walletError}
             </div>
           )}
         </div>
       </div>
 
-      {/* Exact Unit Scaling Reference Bar */}
-      <div className="rounded-xl border border-ink-800 bg-ink-900/70 px-4 py-3 text-xs text-slate-300 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-        <div>
-          <span className="font-mono font-semibold text-cyan-300">1:1 Unit Scaling:</span>{" "}
-          Vault &amp; Blend v2 use Testnet Native XLM SAC (<span className="font-mono">1 XLM = 10,000,000 stroops</span>).
-          Confidential <span className="font-mono">PayrollToken</span> &amp; Noir{" "}
-          <span className="font-mono">IncomeVerifier</span> use integer payroll units (
-          <span className="font-mono">2,400 / 2,400 / 2,600</span> raw units ={" "}
-          <span className="font-mono">$2,400 / $2,400 / $2,600</span> demo payroll;{" "}
-          <span className="font-mono">10,000</span> stroops = <span className="font-mono">0.0010 XLM</span> on Stellar Expert).
-        </div>
-      </div>
-
-      {/* Tabs */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-ink-800 pb-3">
-        <button
-          onClick={() => setActiveTab("employer")}
-          className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors ${
-            activeTab === "employer"
-              ? "bg-cyan-400 text-ink-950"
-              : "bg-ink-900 text-slate-300 border border-ink-800 hover:border-ink-700"
-          }`}
-        >
-          <Building2 className="h-4 w-4" />
-          Employer Treasury &amp; Policy
-        </button>
-        <button
-          onClick={() => setActiveTab("contractor")}
-          className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors ${
-            activeTab === "contractor"
-              ? "bg-cyan-400 text-ink-950"
-              : "bg-ink-900 text-slate-300 border border-ink-800 hover:border-ink-700"
-          }`}
-        >
-          <UserCheck className="h-4 w-4" />
-          Contractor Private Inbox ({DEMO_PERSONA.contractorName})
-        </button>
+      {/* Exact Unit Scaling Reference Bar (verbatim disclosure) */}
+      <div className="rounded-md border border-hairline bg-paper-sunk px-4 py-3 text-xs text-ink-muted leading-relaxed">
+        <span className="font-mono font-semibold text-ink">1:1 Unit Scaling:</span>{" "}
+        Vault &amp; Blend v2 use Testnet Native XLM SAC (
+        <span className="font-mono text-ink">1 XLM = 10,000,000 stroops</span>).
+        Confidential <span className="font-mono text-ink">PayrollToken</span> &amp; Noir{" "}
+        <span className="font-mono text-ink">IncomeVerifier</span> use integer payroll units (
+        <span className="font-mono text-ink">2,400 / 2,400 / 2,600</span> raw units ={" "}
+        <span className="font-mono text-ink">$2,400 / $2,400 / $2,600</span> demo payroll;{" "}
+        <span className="font-mono text-ink">10,000</span> stroops ={" "}
+        <span className="font-mono text-ink">0.0010 XLM</span> on Stellar Expert).
       </div>
 
       {rpcError && (
-        <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-4 text-sm text-rose-200 flex items-start gap-3">
-          <AlertTriangle className="h-5 w-5 text-rose-400 shrink-0 mt-0.5" />
+        <div className="rounded-md border border-rejected/30 bg-rejected-tint p-4 text-xs text-rejected flex items-start gap-2.5">
+          <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
           <div>
             <div className="font-semibold">Stellar Testnet RPC Error (Fail-Closed)</div>
-            <div className="font-mono text-xs mt-1 break-all">{rpcError}</div>
+            <div className="font-mono text-[11px] mt-1 break-all">{rpcError}</div>
           </div>
         </div>
       )}
 
-      {/* EMPLOYER TAB */}
-      {activeTab === "employer" && (
-        <div className="space-y-6">
-          {/* Live Vault Stats */}
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="rounded-2xl border border-ink-800 bg-ink-900/90 p-5">
-              <div className="text-xs text-slate-400">Total Deposited Float</div>
-              <div className="text-xl font-bold font-mono text-white mt-1">
-                {snapshot ? formatStroopsToXlm(snapshot.vault.totalDeposited) : "Loading…"}
+      {/* shadcn/ui Tabs */}
+      <Tabs defaultValue="employer" className="w-full">
+        <TabsList>
+          <TabsTrigger value="employer">
+            <Building2 className="h-3.5 w-3.5" />
+            Employer Treasury &amp; Policy
+          </TabsTrigger>
+          <TabsTrigger value="contractor">
+            <UserCheck className="h-3.5 w-3.5" />
+            Contractor Private Inbox ({DEMO_PERSONA.contractorName})
+          </TabsTrigger>
+        </TabsList>
+
+        {/* EMPLOYER TAB */}
+        <TabsContent value="employer" className="space-y-6">
+          {/* Live Vault Stats (NumberFlow + Provenance) */}
+          <div className="grid sm:grid-cols-2 lg:grid-cols-4 border border-hairline rounded-md bg-paper-raised divide-y sm:divide-y-0 sm:divide-x divide-hairline overflow-hidden">
+            <div className="p-4 space-y-1.5">
+              <div className="eyebrow">Total Deposited Float</div>
+              <div className="font-mono text-xl font-semibold text-ink tnum">
+                {depositedXlm !== null ? (
+                  <>
+                    <NumberFlow
+                      value={depositedXlm}
+                      format={{ minimumFractionDigits: 4, maximumFractionDigits: 4 }}
+                    />{" "}
+                    <span className="text-xs font-normal text-ink-muted">XLM</span>
+                  </>
+                ) : (
+                  "—"
+                )}
               </div>
-              <div className="text-[11px] font-mono text-slate-500 mt-1">
-                {snapshot ? formatRawStroops(snapshot.vault.totalDeposited) : "—"}
+              <div className="provenance">
+                {snapshot ? formatRawStroops(snapshot.vault.totalDeposited) : "syncing…"}
               </div>
             </div>
 
-            <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-5">
-              <div className="flex items-center justify-between">
-                <span className="text-xs text-emerald-300">Blend v2 Deployed Float</span>
-                <TrendingUp className="h-4 w-4 text-emerald-400" />
+            <div className="p-4 space-y-1.5">
+              <div className="eyebrow text-verified">Blend v2 Deployed Float</div>
+              <div className="font-mono text-xl font-semibold text-verified tnum">
+                {deployedXlm !== null ? (
+                  <>
+                    <NumberFlow
+                      value={deployedXlm}
+                      format={{ minimumFractionDigits: 4, maximumFractionDigits: 4 }}
+                    />{" "}
+                    <span className="text-xs font-normal text-verified/80">XLM</span>
+                  </>
+                ) : (
+                  "—"
+                )}
               </div>
-              <div className="text-xl font-bold font-mono text-emerald-300 mt-1">
-                {snapshot ? formatStroopsToXlm(snapshot.vault.deployedPrincipal) : "Loading…"}
-              </div>
-              <div className="text-[11px] font-mono text-emerald-400/70 mt-1">
-                {snapshot ? formatRawStroops(snapshot.vault.deployedPrincipal) : "—"}
-              </div>
-            </div>
-
-            <div className="rounded-2xl border border-ink-800 bg-ink-900/90 p-5">
-              <div className="text-xs text-slate-400">Vault Idle Balance</div>
-              <div className="text-xl font-bold font-mono text-cyan-300 mt-1">
-                {snapshot ? formatStroopsToXlm(snapshot.vault.idleBalance) : "Loading…"}
-              </div>
-              <div className="text-[11px] font-mono text-slate-500 mt-1">
-                {snapshot ? formatRawStroops(snapshot.vault.idleBalance) : "—"}
+              <div className="provenance">
+                {snapshot ? formatRawStroops(snapshot.vault.deployedPrincipal) : "syncing…"}
               </div>
             </div>
 
-            <div className="rounded-2xl border border-ink-800 bg-ink-900/90 p-5">
-              <div className="text-xs text-slate-400">Active Yield Adapter</div>
-              <div className="text-xl font-bold font-mono text-white mt-1">
-                {snapshot ? snapshot.vault.yieldAdapterLabel : "Loading…"}
+            <div className="p-4 space-y-1.5">
+              <div className="eyebrow">Vault Idle Balance</div>
+              <div className="font-mono text-xl font-semibold text-ink tnum">
+                {idleXlm !== null ? (
+                  <>
+                    <NumberFlow
+                      value={idleXlm}
+                      format={{ minimumFractionDigits: 4, maximumFractionDigits: 4 }}
+                    />{" "}
+                    <span className="text-xs font-normal text-ink-muted">XLM</span>
+                  </>
+                ) : (
+                  "—"
+                )}
+              </div>
+              <div className="provenance">
+                {snapshot ? formatRawStroops(snapshot.vault.idleBalance) : "syncing…"}
+              </div>
+            </div>
+
+            <div className="p-4 space-y-1.5">
+              <div className="eyebrow">Active Yield Adapter</div>
+              <div className="font-mono text-xl font-semibold text-ink">
+                {snapshot ? snapshot.vault.yieldAdapterLabel : "—"}
               </div>
               <a
                 href={explorerContractUrl(TESTNET_CONFIG.blend_v2_pool)}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1 text-[11px] font-mono text-cyan-300 hover:underline mt-1"
+                className="provenance inline-flex items-center gap-1 hover:text-ink hover:underline"
               >
                 Pool {shortAddress(TESTNET_CONFIG.blend_v2_pool, 6, 4)}
                 <ExternalLink className="h-3 w-3" />
@@ -481,489 +563,582 @@ export default function ConsolePage() {
 
           {/* Employer Actions + Policy Guardrails */}
           <div className="grid lg:grid-cols-2 gap-6">
-            {/* Treasury Actions */}
-            <div className="rounded-2xl border border-ink-800 bg-ink-900/80 p-6 space-y-5">
-              <div className="flex items-center justify-between">
+            <Card>
+              <CardHeader className="flex flex-row items-start justify-between gap-2 space-y-0">
                 <div>
-                  <h2 className="text-base font-semibold text-white">
-                    TreasuryVault Operations
-                  </h2>
-                  <p className="text-xs text-slate-400 mt-0.5">
+                  <CardTitle>TreasuryVault Operations</CardTitle>
+                  <CardDescription className="mt-1">
                     Deposit plain SEP-41 XLM float or route idle float to live Blend v2 Pool.
-                  </p>
+                  </CardDescription>
                 </div>
                 <a
                   href={explorerContractUrl(TESTNET_CONFIG.contracts.treasury_vault)}
                   target="_blank"
                   rel="noreferrer"
-                  className="text-xs font-mono text-cyan-300 hover:underline inline-flex items-center gap-1"
+                  className="font-mono text-[11px] text-ink-muted hover:text-ink inline-flex items-center gap-1 shrink-0"
                 >
                   Contract
                   <ExternalLink className="h-3 w-3" />
                 </a>
-              </div>
-
-              <div className="space-y-3">
-                <div className="rounded-xl border border-ink-800 bg-ink-950/70 p-4">
-                  <label className="text-xs font-medium text-slate-300">
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="rounded-sm border border-hairline bg-paper p-3.5 space-y-2">
+                  <label className="text-xs font-medium text-ink">
                     Deposit Plain Float (XLM)
                   </label>
-                  <div className="mt-2 flex gap-2">
-                    <input
+                  <div className="flex gap-2">
+                    <Input
                       type="number"
                       min="1"
                       step="1"
                       value={depositXlm}
                       onChange={(e) => setDepositXlm(e.target.value)}
-                      className="flex-1 min-w-0 rounded-lg border border-ink-700 bg-ink-900 px-3 py-2 text-sm font-mono text-white focus:outline-none focus:border-cyan-400"
                     />
-                    <button
+                    <Button
                       onClick={() => executeVaultAction("deposit_float")}
-                      className="px-4 py-2 rounded-lg bg-cyan-400 text-ink-950 text-xs font-semibold hover:bg-cyan-300 transition-colors shrink-0"
+                      className="shrink-0"
                     >
                       Deposit Float
-                    </button>
+                    </Button>
                   </div>
                 </div>
 
-                <div className="rounded-xl border border-ink-800 bg-ink-950/70 p-4">
-                  <label className="text-xs font-medium text-slate-300">
+                <div className="rounded-sm border border-hairline bg-paper p-3.5 space-y-2">
+                  <label className="text-xs font-medium text-ink">
                     Deploy Idle Float to Blend v2 Yield (XLM)
                   </label>
-                  <div className="mt-2 flex gap-2">
-                    <input
+                  <div className="flex gap-2">
+                    <Input
                       type="number"
                       min="1"
                       step="1"
                       value={blendXlm}
                       onChange={(e) => setBlendXlm(e.target.value)}
-                      className="flex-1 min-w-0 rounded-lg border border-ink-700 bg-ink-900 px-3 py-2 text-sm font-mono text-white focus:outline-none focus:border-emerald-400"
                     />
-                    <button
+                    <Button
+                      variant="verified"
                       onClick={() => executeVaultAction("deploy_idle_to_yield")}
-                      className="px-4 py-2 rounded-lg bg-emerald-400 text-ink-950 text-xs font-semibold hover:bg-emerald-300 transition-colors shrink-0"
+                      className="shrink-0"
                     >
                       Supply Blend v2
-                    </button>
+                    </Button>
                   </div>
                 </div>
-              </div>
 
-              {txStatus.kind !== "idle" && (
-                <div
-                  className={`rounded-xl border p-3.5 text-xs ${
-                    txStatus.kind === "success"
-                      ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-200"
-                      : txStatus.kind === "error"
-                        ? "border-amber-500/40 bg-amber-500/10 text-amber-200"
-                        : "border-cyan-500/40 bg-cyan-500/10 text-cyan-200"
-                  }`}
-                >
-                  <div>{txStatus.message}</div>
-                  {txStatus.txHash && (
-                    <a
-                      href={explorerTxUrl(txStatus.txHash)}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 font-mono text-cyan-300 hover:underline mt-1.5"
-                    >
-                      View tx {shortAddress(txStatus.txHash, 10, 8)}
-                      <ExternalLink className="h-3 w-3" />
-                    </a>
-                  )}
+                {txStatus.kind !== "idle" && (
+                  <div
+                    className={`rounded-sm border p-3 text-xs ${
+                      txStatus.kind === "success"
+                        ? "border-verified/30 bg-verified-tint text-verified"
+                        : txStatus.kind === "error"
+                          ? "border-pending/30 bg-pending-tint text-pending"
+                          : "border-hairline-strong bg-paper-sunk text-ink"
+                    }`}
+                  >
+                    <div>{txStatus.message}</div>
+                    {txStatus.txHash && (
+                      <a
+                        href={explorerTxUrl(txStatus.txHash)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 font-mono text-[11px] underline mt-1.5"
+                      >
+                        View tx {shortAddress(txStatus.txHash, 10, 8)}
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                    )}
+                  </div>
+                )}
+
+                <div className="provenance">
+                  live · TreasuryVault {shortAddress(TESTNET_CONFIG.contracts.treasury_vault, 6, 4)}
                 </div>
-              )}
-            </div>
+              </CardContent>
+            </Card>
 
             {/* PayrollPolicy Smart Account Guardrails */}
-            <div className="rounded-2xl border border-ink-800 bg-ink-900/80 p-6 space-y-4">
-              <div className="flex items-center justify-between">
+            <Card>
+              <CardHeader className="flex flex-row items-start justify-between gap-2 space-y-0">
                 <div>
-                  <h2 className="text-base font-semibold text-white">
-                    PayrollPolicy Guardrails (OZ v0.8.0)
-                  </h2>
-                  <p className="text-xs text-slate-400 mt-0.5">
+                  <CardTitle>PayrollPolicy Guardrails (OZ v0.8.0)</CardTitle>
+                  <CardDescription className="mt-1">
                     Installed on EmployerSmartAccount{" "}
-                    <span className="font-mono text-slate-300">
-                      {shortAddress(TESTNET_CONFIG.oz_v08_support.employer_smart_account, 6, 4)}
+                    <span className="font-mono text-ink">
+                      {shortAddress(
+                        TESTNET_CONFIG.oz_v08_support.employer_smart_account,
+                        6,
+                        4
+                      )}
                     </span>{" "}
                     (Rule #{DEMO_PERSONA.policyRuleId})
-                  </p>
+                  </CardDescription>
                 </div>
                 <a
                   href={explorerContractUrl(TESTNET_CONFIG.contracts.payroll_policy)}
                   target="_blank"
                   rel="noreferrer"
-                  className="text-xs font-mono text-cyan-300 hover:underline inline-flex items-center gap-1"
+                  className="font-mono text-[11px] text-ink-muted hover:text-ink inline-flex items-center gap-1 shrink-0"
                 >
                   Contract
                   <ExternalLink className="h-3 w-3" />
                 </a>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div className="rounded-xl border border-ink-800 bg-ink-950/70 p-3.5">
-                  <div className="text-[11px] text-slate-400">Max Cycle Spend</div>
-                  <div className="text-lg font-bold font-mono text-amber-300 mt-0.5">
-                    {snapshot
-                      ? `${Number(snapshot.policy.maxCycleSpend).toLocaleString()} units`
-                      : "—"}
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="rounded-sm border border-hairline bg-paper p-3">
+                    <div className="eyebrow">Max Cycle Spend</div>
+                    <div className="font-mono text-lg font-semibold text-ink mt-1 tnum">
+                      {snapshot ? (
+                        <>
+                          <NumberFlow value={Number(snapshot.policy.maxCycleSpend)} />{" "}
+                          <span className="text-xs font-normal text-ink-muted">units</span>
+                        </>
+                      ) : (
+                        "—"
+                      )}
+                    </div>
+                  </div>
+                  <div className="rounded-sm border border-hairline bg-paper p-3">
+                    <div className="eyebrow">Rolling Window</div>
+                    <div className="font-mono text-lg font-semibold text-ink mt-1 tnum">
+                      {snapshot ? (
+                        <>
+                          <NumberFlow value={snapshot.policy.cycleLedgers} />{" "}
+                          <span className="text-xs font-normal text-ink-muted">ledgers</span>
+                        </>
+                      ) : (
+                        "—"
+                      )}
+                    </div>
+                    <div className="provenance">≈ 24 hours</div>
                   </div>
                 </div>
-                <div className="rounded-xl border border-ink-800 bg-ink-950/70 p-3.5">
-                  <div className="text-[11px] text-slate-400">Rolling Window</div>
-                  <div className="text-lg font-bold font-mono text-white mt-0.5">
-                    {snapshot
-                      ? `${snapshot.policy.cycleLedgers.toLocaleString()} ledgers`
-                      : "—"}
+
+                <div className="rounded-sm border border-hairline bg-paper p-3 space-y-2">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-ink-muted">Allowlisted Recipients</span>
+                    <StatusBadge
+                      status="verified"
+                      detail={`${snapshot?.policy.allowedRecipients.length ?? 0} active`}
+                    />
                   </div>
-                  <div className="text-[10px] font-mono text-slate-500">≈ 24 hours</div>
+                  {(snapshot?.policy.allowedRecipients ?? [DEMO_CONTRACTOR_ADDRESS]).map(
+                    (addr) => (
+                      <div
+                        key={addr}
+                        className="flex items-center justify-between gap-2 rounded-sm border border-hairline bg-paper-raised px-2.5 py-1.5"
+                      >
+                        <a
+                          href={explorerAccountUrl(addr)}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="font-mono text-[11px] text-ink truncate hover:underline tnum"
+                        >
+                          {addr}
+                        </a>
+                        <CopyButton value={addr} toastMessage="Copied allowlisted address" />
+                      </div>
+                    )
+                  )}
                 </div>
-              </div>
 
-              <div className="rounded-xl border border-ink-800 bg-ink-950/70 p-3.5 space-y-2">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-slate-400">Allowlisted Recipients</span>
-                  <StatusBadge status="verified" detail={`${snapshot?.policy.allowedRecipients.length ?? 0} active`} />
+                {/* Smart Account boundary disclosure (verbatim honesty) */}
+                <div className="rounded-sm border border-pending/25 bg-pending-tint/60 p-3 text-[11px] text-ink leading-relaxed">
+                  <strong className="text-pending">Audit Transparency:</strong>{" "}
+                  <span className="font-mono">PayrollPolicy::install</span> and live{" "}
+                  <span className="font-mono">can_execute</span> guardrails are anchored on
+                  Testnet against <span className="font-mono">EmployerSmartAccount</span>.
+                  Phase 1 E2E confidential transfers were signed by Employer G-account (
+                  <span className="font-mono">
+                    {shortAddress(DEMO_EMPLOYER_ADDRESS, 5, 4)}
+                  </span>
+                  ), while full <span className="font-mono">PayrollPolicy::enforce</span>{" "}
+                  state transitions are verified in{" "}
+                  <span className="font-mono">cargo test</span>.
                 </div>
-                {(snapshot?.policy.allowedRecipients ?? [DEMO_CONTRACTOR_ADDRESS]).map((addr) => (
-                  <a
-                    key={addr}
-                    href={explorerAccountUrl(addr)}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="flex items-center justify-between rounded-lg bg-ink-900 px-3 py-2 font-mono text-[11px] text-cyan-300 hover:bg-ink-850"
-                  >
-                    <span className="truncate">{addr}</span>
-                    <ExternalLink className="h-3 w-3 shrink-0 ml-2" />
-                  </a>
-                ))}
-              </div>
-
-              <div className="rounded-xl border border-amber-500/25 bg-amber-500/5 p-3 text-[11px] text-amber-200/90 leading-relaxed">
-                <strong className="text-amber-300">Audit Transparency:</strong>{" "}
-                <span className="font-mono">PayrollPolicy::install</span> and live{" "}
-                <span className="font-mono">can_execute</span> guardrails are anchored on Testnet
-                against <span className="font-mono">EmployerSmartAccount</span>. Phase 1 E2E
-                confidential transfers were signed by Employer G-account (
-                <span className="font-mono">{shortAddress(DEMO_EMPLOYER_ADDRESS, 5, 4)}</span>),
-                while full <span className="font-mono">PayrollPolicy::enforce</span> state
-                transitions are verified in <span className="font-mono">cargo test</span>.
-              </div>
-            </div>
+              </CardContent>
+            </Card>
           </div>
 
           {/* Settled Confidential Payroll Runs */}
-          <div className="rounded-2xl border border-ink-800 bg-ink-900/80 p-6">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+          <Card>
+            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0">
               <div>
-                <h2 className="text-base font-semibold text-white">
+                <CardTitle>
                   Live Testnet Confidential Payroll History (On-Chain Receipts)
-                </h2>
-                <p className="text-xs text-slate-400 mt-0.5">
-                  Each confidential transfer executes <span className="font-mono">PayrollHooks::on_transfer</span>{" "}
-                  and stores an immutable 64-byte Grumpkin Pedersen commitment on-chain.
-                </p>
+                </CardTitle>
+                <CardDescription className="mt-1">
+                  Each confidential transfer executes{" "}
+                  <span className="font-mono text-ink">PayrollHooks::on_transfer</span> and
+                  stores an immutable 64-byte Grumpkin Pedersen commitment on-chain.
+                </CardDescription>
               </div>
               <StatusBadge status="verified" detail="3 periods anchored" />
-            </div>
-            <div className="mt-4 grid sm:grid-cols-3 gap-3">
-              {[
-                {
-                  period: 1,
-                  tx: PHASE1_EVIDENCE.transactions.step3_payroll_period_1,
-                  commitment: snapshot?.receipts[0]?.commitmentHex64,
-                  ledger: snapshot?.receipts[0]?.ledgerSequence,
-                },
-                {
-                  period: 2,
-                  tx: PHASE1_EVIDENCE.transactions.step3_payroll_period_2,
-                  commitment: snapshot?.receipts[1]?.commitmentHex64,
-                  ledger: snapshot?.receipts[1]?.ledgerSequence,
-                },
-                {
-                  period: 3,
-                  tx: PHASE1_EVIDENCE.transactions.step3_payroll_period_3,
-                  commitment: snapshot?.receipts[2]?.commitmentHex64,
-                  ledger: snapshot?.receipts[2]?.ledgerSequence,
-                },
-              ].map((row) => (
-                <div
-                  key={row.period}
-                  className="rounded-xl border border-ink-800 bg-ink-950/70 p-4 space-y-2"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="font-mono text-xs font-semibold text-cyan-300">
-                      Pay Period #{row.period}
-                    </span>
-                    <span className="inline-flex items-center gap-1 text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-300 border border-emerald-500/30">
-                      <Lock className="h-2.5 w-2.5" />
-                      Encrypted
-                    </span>
-                  </div>
-                  <div className="text-[11px] font-mono text-slate-400">
-                    Ledger #{row.ledger ?? "—"}
-                  </div>
-                  <div className="text-[10px] font-mono text-slate-500 break-all bg-ink-900 rounded p-2">
-                    C{row.period - 1}: {row.commitment ? `${row.commitment.slice(0, 32)}…` : "Loading…"}
-                  </div>
-                  <a
-                    href={explorerTxUrl(row.tx)}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-[11px] font-mono text-cyan-300 hover:underline"
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <div className="grid sm:grid-cols-3 gap-3">
+                {[
+                  {
+                    period: 1,
+                    tx: PHASE1_EVIDENCE.transactions.step3_payroll_period_1,
+                    commitment: snapshot?.receipts[0]?.commitmentHex64,
+                    ledger: snapshot?.receipts[0]?.ledgerSequence,
+                  },
+                  {
+                    period: 2,
+                    tx: PHASE1_EVIDENCE.transactions.step3_payroll_period_2,
+                    commitment: snapshot?.receipts[1]?.commitmentHex64,
+                    ledger: snapshot?.receipts[1]?.ledgerSequence,
+                  },
+                  {
+                    period: 3,
+                    tx: PHASE1_EVIDENCE.transactions.step3_payroll_period_3,
+                    commitment: snapshot?.receipts[2]?.commitmentHex64,
+                    ledger: snapshot?.receipts[2]?.ledgerSequence,
+                  },
+                ].map((row) => (
+                  <div
+                    key={row.period}
+                    className="rounded-sm border border-hairline bg-paper p-3.5 space-y-2"
                   >
-                    Tx {shortAddress(row.tx, 8, 6)}
-                    <ExternalLink className="h-3 w-3" />
-                  </a>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
+                    <div className="flex items-center justify-between">
+                      <span className="font-mono text-xs font-semibold text-ink">
+                        Pay Period #{row.period}
+                      </span>
+                      <span className="inline-flex items-center gap-1 rounded-sm border border-verified/25 bg-verified-tint px-1.5 py-0.5 font-mono text-[10px] text-verified">
+                        <Lock className="h-2.5 w-2.5" />
+                        Encrypted
+                      </span>
+                    </div>
+                    <div className="provenance">
+                      Ledger #{row.ledger ?? "—"}
+                    </div>
+                    <div className="font-mono text-[10.5px] text-ink-muted break-all rounded-sm border border-hairline bg-paper-raised p-2 tnum">
+                      C{row.period - 1}:{" "}
+                      {row.commitment ? `${row.commitment.slice(0, 32)}…` : "Loading…"}
+                    </div>
+                    <div className="flex items-center justify-between gap-2 pt-1">
+                      <a
+                        href={explorerTxUrl(row.tx)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 font-mono text-[11px] text-ink hover:underline tnum"
+                      >
+                        Tx {shortAddress(row.tx, 8, 6)}
+                        <ExternalLink className="h-3 w-3 text-ink-muted" />
+                      </a>
+                      <CopyButton
+                        value={row.tx}
+                        toastMessage={`Copied Period #${row.period} tx hash`}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className="provenance">
+                live · PayrollToken::get_receipt · {shortAddress(TESTNET_CONFIG.contracts.payroll_token, 6, 4)}
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
 
-      {/* CONTRACTOR TAB */}
-      {activeTab === "contractor" && (
-        <div className="grid lg:grid-cols-12 gap-6">
-          {/* Left: Contractor Profile + Live Encrypted Receipts */}
-          <div className="lg:col-span-7 space-y-5">
-            <div className="rounded-2xl border border-ink-800 bg-ink-900/90 p-6">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-ink-800">
-                <div>
-                  <div className="text-xs font-mono uppercase tracking-wider text-emerald-400">
-                    Contractor Private Inbox
-                  </div>
-                  <h2 className="text-xl font-bold text-white mt-0.5">
-                    {DEMO_PERSONA.contractorName}
-                  </h2>
-                  <div className="text-xs text-slate-400">
-                    {DEMO_PERSONA.contractorRole} · {DEMO_PERSONA.contractorLocation}
-                  </div>
+        {/* CONTRACTOR TAB — Single Showpiece Visual: Live Receipt Commitment & Prover Inspector */}
+        <TabsContent value="contractor" className="space-y-6">
+          <div className="rounded-md border border-hairline-strong bg-paper-raised overflow-hidden">
+            {/* Showpiece Header */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-hairline px-5 py-4 bg-paper-sunk/60">
+              <div>
+                <div className="eyebrow">
+                  Live Receipt Commitment &amp; Prover Inspector
                 </div>
+                <h2 className="text-lg font-semibold text-ink mt-0.5">
+                  {DEMO_PERSONA.contractorName}{" "}
+                  <span className="font-normal text-ink-muted text-sm">
+                    · {DEMO_PERSONA.contractorRole} · {DEMO_PERSONA.contractorLocation}
+                  </span>
+                </h2>
+              </div>
+              <div className="flex items-center gap-2">
                 <a
                   href={explorerAccountUrl(DEMO_CONTRACTOR_ADDRESS)}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-ink-700 bg-ink-950 font-mono text-xs text-cyan-300 hover:border-cyan-400/50"
+                  className="inline-flex items-center gap-1.5 rounded-sm border border-hairline-strong bg-paper-raised px-2.5 py-1 font-mono text-[11px] text-ink hover:border-ink/40 tnum"
                 >
                   {shortAddress(DEMO_CONTRACTOR_ADDRESS, 6, 6)}
-                  <ExternalLink className="h-3 w-3" />
+                  <ExternalLink className="h-3 w-3 text-ink-muted" />
                 </a>
+                <CopyButton
+                  value={DEMO_CONTRACTOR_ADDRESS}
+                  toastMessage="Copied contractor address"
+                />
               </div>
+            </div>
 
-              <div className="mt-4 space-y-3">
-                <div className="flex items-center justify-between text-xs text-slate-400">
-                  <span>Live On-Chain Encrypted Commitments (PayrollToken)</span>
-                  <span className="font-mono text-emerald-300">
-                    Private Sum: {totalPrivateIncome.toLocaleString()} units
-                  </span>
+            <div className="grid lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-hairline">
+              {/* Left 7 cols: Anchored On-Chain Commitments beside Local Private Openings */}
+              <div className="lg:col-span-7 p-5 space-y-4">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <div>
+                    <div className="text-sm font-semibold text-ink">
+                      Anchored Grumpkin Commitments (C0, C1, C2)
+                    </div>
+                    <div className="provenance">
+                      live · PayrollToken::get_receipt · {snapshot ? `ledger #${snapshot.latestLedger}` : "syncing"}
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <div className="eyebrow">Private Cumulative Sum</div>
+                    <div className="font-mono text-lg font-semibold text-verified tnum">
+                      $<NumberFlow value={totalPrivateIncome} />{" "}
+                      <span className="text-xs font-normal text-ink-muted">
+                        (local only)
+                      </span>
+                    </div>
+                  </div>
                 </div>
 
                 {(snapshot?.receipts ?? []).length === 0 ? (
-                  <div className="rounded-xl border border-ink-800 bg-ink-950/60 p-4 text-xs text-slate-400">
-                    {loading ? "Fetching live receipts from Stellar Testnet…" : "No receipts found."}
+                  <div className="rounded-sm border border-hairline bg-paper p-4 text-xs text-ink-muted">
+                    {loading
+                      ? "Fetching live receipts from Stellar Testnet…"
+                      : "No receipts found."}
                   </div>
                 ) : (
-                  snapshot?.receipts.map((r, idx) => (
-                    <div
-                      key={r.periodId}
-                      className="rounded-xl border border-ink-800 bg-ink-950/80 p-4 space-y-2"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono text-xs font-bold text-cyan-300">
-                            C{idx} · Period #{r.periodId}
-                          </span>
-                          <span className="text-[11px] font-mono text-slate-500">
-                            Ledger #{r.ledgerSequence}
+                  <div className="space-y-3">
+                    {snapshot?.receipts.map((r, idx) => (
+                      <div
+                        key={r.periodId}
+                        className="rounded-sm border border-hairline bg-paper p-3.5 space-y-2"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 font-mono text-xs">
+                            <span className="font-semibold text-ink">
+                              C{idx} · Period #{r.periodId}
+                            </span>
+                            <span className="text-ink-faint tnum">
+                              ledger #{r.ledgerSequence}
+                            </span>
+                          </div>
+                          <span className="rounded-sm border border-verified/25 bg-verified-tint px-2 py-0.5 font-mono text-[11px] font-medium text-verified tnum">
+                            Private: ${DEMO_PERSONA.amounts[idx]?.toLocaleString() ?? "?"} ·
+                            blinding {DEMO_PERSONA.blindings[idx] ?? "?"}
                           </span>
                         </div>
-                        <span className="font-mono text-xs font-semibold text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 px-2.5 py-0.5 rounded">
-                          Private: ${DEMO_PERSONA.amounts[idx]?.toLocaleString() ?? "?"} (blinding{" "}
-                          {DEMO_PERSONA.blindings[idx] ?? "?"})
-                        </span>
+                        <div className="flex items-start justify-between gap-2 rounded-sm border border-hairline bg-paper-raised p-2">
+                          <code className="font-mono text-[10.5px] text-ink-muted break-all tnum">
+                            {r.commitmentHex64}
+                          </code>
+                          <CopyButton
+                            value={r.commitmentHex64}
+                            toastMessage={`Copied C${idx} commitment`}
+                            className="shrink-0"
+                          />
+                        </div>
                       </div>
-                      <div className="font-mono text-[11px] text-slate-400 break-all bg-ink-900 rounded-lg p-2.5">
-                        {r.commitmentHex64}
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Right 5 cols: Real Noir + Barretenberg 0.87.0 Prover */}
+              <div className="lg:col-span-5 p-5 space-y-5 bg-paper/60">
+                <div>
+                  <div className="eyebrow">Pinned Noir + Barretenberg 0.87.0</div>
+                  <h3 className="text-base font-semibold text-ink mt-1">
+                    Generate Real BN254 UltraHonk Proof
+                  </h3>
+                  <p className="text-xs text-ink-muted mt-1 leading-relaxed">
+                    Proves{" "}
+                    <span className="font-mono text-ink">
+                      sum(period_1..3) ≥ threshold
+                    </span>{" "}
+                    against your 3 on-chain Grumpkin commitments without revealing exact
+                    paychecks. Uses <span className="font-mono text-ink">keccak: true</span>{" "}
+                    matching{" "}
+                    <span className="font-mono text-ink">
+                      ultrahonk_soroban_verifier v0.1.1
+                    </span>
+                    .
+                  </p>
+                </div>
+
+                <div className="space-y-2">
+                  <label className="text-xs font-medium text-ink">
+                    Income Threshold to Prove (Payroll Units / USD-eq)
+                  </label>
+                  <Input
+                    type="number"
+                    value={thresholdInput}
+                    onChange={(e) => setThresholdInput(e.target.value)}
+                  />
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {[
+                      { label: "≥ 6,000 (Valid)", val: "6000", bad: false },
+                      { label: "≥ 7,400 (Exact)", val: "7400", bad: false },
+                      { label: "≥ 8,000 (Fail Test)", val: "8000", bad: true },
+                    ].map((preset) => (
+                      <button
+                        key={preset.val}
+                        type="button"
+                        onClick={() => setThresholdInput(preset.val)}
+                        className={`px-2 py-1 rounded-sm font-mono text-[11px] border transition-colors tnum ${
+                          preset.bad
+                            ? "border-rejected/30 bg-rejected-tint text-rejected hover:bg-rejected-tint/80"
+                            : "border-hairline-strong bg-paper-raised text-ink-muted hover:text-ink hover:border-ink/40"
+                        }`}
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <Button
+                  onClick={handleGenerateProof}
+                  disabled={proving}
+                  className="w-full"
+                  size="lg"
+                >
+                  {proving ? (
+                    <>
+                      <RefreshCw className="h-4 w-4 animate-spin" />
+                      Synthesizing UltraHonk Proof…
+                    </>
+                  ) : (
+                    <>
+                      <Lock className="h-4 w-4" />
+                      Generate Real UltraHonk Proof
+                    </>
+                  )}
+                </Button>
+
+                {proveError && (
+                  <div className="rounded-sm border border-rejected/30 bg-rejected-tint p-3.5 text-xs text-rejected space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="inline-flex items-center gap-1.5 font-semibold">
+                        <ShieldAlert className="h-4 w-4" />
+                        Circuit Rejected Witness
+                      </span>
+                      <StatusBadge status="failed" />
+                    </div>
+                    <div className="font-mono text-[11px] break-all">{proveError}</div>
+                  </div>
+                )}
+
+                {generatedProof && (
+                  <div className="rounded-sm border border-verified/30 bg-verified-tint/60 p-3.5 space-y-3">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="inline-flex items-center gap-1.5 font-semibold text-verified">
+                        <CheckCircle2 className="h-4 w-4" />
+                        Proof Generated
+                      </span>
+                      <StatusBadge
+                        status="verified"
+                        detail={`${generatedProof.durationMs.toLocaleString()} ms`}
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 font-mono text-[11px] text-ink tnum">
+                      <div>
+                        Threshold: ≥{" "}
+                        <NumberFlow value={generatedProof.threshold} />
+                      </div>
+                      <div>
+                        Size: <NumberFlow value={generatedProof.proofBytesLen} /> B
                       </div>
                     </div>
-                  ))
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* Right: Real Noir / UltraHonk Proof Generator */}
-          <div className="lg:col-span-5">
-            <div className="rounded-2xl border border-cyan-500/30 bg-ink-900/90 p-6 space-y-5">
-              <div>
-                <div className="inline-flex items-center gap-1.5 font-mono text-[11px] text-cyan-300 uppercase tracking-wider">
-                  <Sparkles className="h-3.5 w-3.5" />
-                  Pinned Noir + Barretenberg 0.87.0 Prover
-                </div>
-                <h3 className="text-lg font-bold text-white mt-1">
-                  Generate Real BN254 UltraHonk Proof
-                </h3>
-                <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-                  Proves <span className="font-mono text-slate-200">sum(period_1..3) ≥ threshold</span>{" "}
-                  against your 3 on-chain Grumpkin commitments without revealing individual
-                  paychecks. Uses <span className="font-mono">keccak: true</span> matching{" "}
-                  <span className="font-mono">ultrahonk_soroban_verifier v0.1.1</span>.
-                </p>
-              </div>
-
-              <div className="space-y-2">
-                <label className="text-xs font-medium text-slate-300">
-                  Income Threshold to Prove (Payroll Units / USD-eq)
-                </label>
-                <input
-                  type="number"
-                  value={thresholdInput}
-                  onChange={(e) => setThresholdInput(e.target.value)}
-                  className="w-full rounded-xl border border-ink-700 bg-ink-950 px-3.5 py-2.5 font-mono text-sm text-white focus:outline-none focus:border-cyan-400"
-                />
-                <div className="flex flex-wrap gap-2 pt-1">
-                  {[
-                    { label: "≥ 6,000 (Valid)", val: "6000", bad: false },
-                    { label: "≥ 7,400 (Exact)", val: "7400", bad: false },
-                    { label: "≥ 8,000 (Fail Test)", val: "8000", bad: true },
-                  ].map((preset) => (
-                    <button
-                      key={preset.val}
-                      onClick={() => setThresholdInput(preset.val)}
-                      className={`px-2.5 py-1 rounded-lg font-mono text-[11px] border transition-colors ${
-                        preset.bad
-                          ? "border-rose-500/40 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20"
-                          : "border-ink-700 bg-ink-950 text-slate-300 hover:border-cyan-400/50"
-                      }`}
+                    <div className="font-mono text-[10px] text-ink-muted bg-paper-raised border border-hairline rounded-sm p-2 break-all tnum">
+                      {generatedProof.proofHex.slice(0, 120)}…
+                    </div>
+                    <Button
+                      variant="verified"
+                      onClick={handleSendToVerifier}
+                      className="w-full"
                     >
-                      {preset.label}
-                    </button>
-                  ))}
+                      Send Proof to /proof On-Chain Verifier
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                )}
+
+                <div className="provenance">
+                  POST /api/prove · @noir-lang/noir_js@1.0.0-beta.9 · @aztec/bb.js@0.87.0
                 </div>
               </div>
-
-              <button
-                onClick={handleGenerateProof}
-                disabled={proving}
-                className="w-full py-3 px-4 rounded-xl bg-cyan-400 text-ink-950 font-semibold text-sm hover:bg-cyan-300 disabled:opacity-60 transition-colors flex items-center justify-center gap-2"
-              >
-                {proving ? (
-                  <>
-                    <RefreshCw className="h-4 w-4 animate-spin" />
-                    Synthesizing UltraHonk Proof (Keccak)…
-                  </>
-                ) : (
-                  <>
-                    <Lock className="h-4 w-4" />
-                    Generate Real UltraHonk Proof
-                  </>
-                )}
-              </button>
-
-              {proveError && (
-                <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-4 text-xs text-rose-200 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="inline-flex items-center gap-1.5 font-semibold text-rose-300">
-                      <ShieldAlert className="h-4 w-4" />
-                      Circuit Rejected Witness
-                    </span>
-                    <StatusBadge status="failed" />
-                  </div>
-                  <div className="font-mono text-[11px] break-all">{proveError}</div>
-                </div>
-              )}
-
-              {generatedProof && (
-                <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-4 space-y-3">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-300">
-                      <CheckCircle2 className="h-4 w-4" />
-                      Proof Generated
-                    </span>
-                    <StatusBadge
-                      status="verified"
-                      detail={`${(generatedProof.durationMs / 1000).toFixed(1)}s`}
-                    />
-                  </div>
-                  <div className="grid grid-cols-2 gap-2 font-mono text-[11px] text-slate-300">
-                    <div>Threshold: ≥ {generatedProof.threshold.toLocaleString()}</div>
-                    <div>Size: {generatedProof.proofBytesLen.toLocaleString()} bytes</div>
-                  </div>
-                  <div className="font-mono text-[10px] text-slate-400 bg-ink-950/90 rounded-lg p-2.5 break-all">
-                    {generatedProof.proofHex.slice(0, 120)}…
-                  </div>
-                  <button
-                    onClick={handleSendToVerifier}
-                    className="w-full py-2.5 px-4 rounded-xl bg-emerald-400 text-ink-950 font-semibold text-xs hover:bg-emerald-300 transition-colors inline-flex items-center justify-center gap-1.5"
-                  >
-                    Send Proof Straight to /proof On-Chain Verifier
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              )}
             </div>
           </div>
-        </div>
-      )}
+        </TabsContent>
+      </Tabs>
 
-      {/* Prominent Inline "Try to Break It" Panel inside /app */}
-      <section className="rounded-2xl border border-rose-500/30 bg-ink-900/90 p-6 space-y-4">
+      <Separator />
+
+      {/* Inline "Try to Break It" Live Testnet Fail-Closed Panel */}
+      <section className="rounded-md border border-rejected/25 bg-paper-raised p-5 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <div className="inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-wider text-rose-400">
-              <ShieldAlert className="h-4 w-4" />
+            <div className="eyebrow text-rejected">
               Try to Break It · Live Testnet Fail-Closed Checks
             </div>
-            <h2 className="text-lg font-bold text-white mt-0.5">
-              Trigger Real On-Chain Rejections (Zero Wallet)
+            <h2 className="text-base font-semibold text-ink mt-0.5">
+              Trigger real on-chain rejections with zero wallet
             </h2>
           </div>
           <div className="flex flex-wrap gap-2">
-            <button
+            <Button
+              variant="outline"
+              size="sm"
               onClick={() => runQuickBreakTest("overcap")}
               disabled={breakTestRunning !== null}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-amber-500/40 bg-amber-500/10 text-amber-200 font-mono text-xs hover:bg-amber-500/20 disabled:opacity-50"
+              className="font-mono text-xs"
             >
               <Play className="h-3 w-3" />
               amount=50000
-            </button>
-            <button
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
               onClick={() => runQuickBreakTest("attacker")}
               disabled={breakTestRunning !== null}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-amber-500/40 bg-amber-500/10 text-amber-200 font-mono text-xs hover:bg-amber-500/20 disabled:opacity-50"
+              className="font-mono text-xs"
             >
               <Play className="h-3 w-3" />
               attacker=100
-            </button>
-            <button
+            </Button>
+            <Button
+              variant="destructive"
+              size="sm"
               onClick={() => runQuickBreakTest("inflated")}
               disabled={breakTestRunning !== null}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-rose-500/40 bg-rose-500/10 text-rose-200 font-mono text-xs hover:bg-rose-500/20 disabled:opacity-50"
+              className="font-mono text-xs"
             >
               <Play className="h-3 w-3" />
               threshold=8000 (#3604)
-            </button>
+            </Button>
           </div>
         </div>
 
         {breakResult && (
           <div
-            className={`rounded-xl border p-4 space-y-2 ${
+            className={`rounded-sm border p-3.5 space-y-2 ${
               breakResult.blocked
-                ? "border-emerald-500/40 bg-emerald-500/10"
-                : "border-rose-500/40 bg-rose-500/10"
+                ? "border-rejected/30 bg-rejected-tint/50"
+                : "border-pending/30 bg-pending-tint/50"
             }`}
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-white">{breakResult.title}</span>
+              <span className="text-xs font-semibold text-ink">
+                {breakResult.title}
+              </span>
               <StatusBadge
-                status={breakResult.blocked ? "verified" : "failed"}
-                detail={breakResult.blocked ? `blocked (${breakResult.latencyMs}ms)` : "unexpected"}
+                status={breakResult.blocked ? "failed" : "unverified"}
+                detail={
+                  breakResult.blocked
+                    ? `blocked on-chain (${breakResult.latencyMs} ms)`
+                    : "unexpected"
+                }
               />
             </div>
-            <div className="font-mono text-[11px] text-slate-200 break-all bg-ink-950/80 rounded-lg p-2.5">
+            <div className="font-mono text-[11px] text-ink break-all bg-paper-raised border border-hairline rounded-sm p-2.5 tnum">
               {breakResult.rawOutput}
             </div>
           </div>

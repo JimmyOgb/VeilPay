@@ -1,16 +1,16 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import NumberFlow from "@number-flow/react";
+import { toast } from "sonner";
 import {
   ShieldCheck,
-  ShieldAlert,
   ExternalLink,
   RefreshCw,
   CheckCircle2,
   XCircle,
   Play,
   Lock,
-  Sparkles,
 } from "lucide-react";
 import {
   DEMO_ATTACKER_ADDRESS,
@@ -30,10 +30,15 @@ import {
   type LiveSystemSnapshot,
 } from "@/lib/soroban";
 import { StatusBadge } from "@/components/StatusBadge";
+import { CopyButton } from "@/components/CopyButton";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Separator } from "@/components/ui/separator";
 
 interface AdversarialResult {
   status: "idle" | "running" | "done";
   passedExpectation?: boolean;
+  isRejection?: boolean;
   rawOutput?: string;
   latencyMs?: number;
 }
@@ -45,7 +50,9 @@ export default function ProofVerifierPage() {
 
   // Proof verification form (preloaded with real Phase 1 Testnet proof bundle)
   const [recipient, setRecipient] = useState(DEMO_CONTRACTOR_ADDRESS);
-  const [threshold, setThreshold] = useState(String(PHASE1_PROOF_FIXTURE.threshold));
+  const [threshold, setThreshold] = useState(
+    String(PHASE1_PROOF_FIXTURE.threshold)
+  );
   const [proofHex, setProofHex] = useState(PHASE1_PROOF_FIXTURE.proof_hex);
   const [proofSourceLabel, setProofSourceLabel] = useState(
     "Phase 1 Live Testnet Proof Bundle (14,592 bytes)"
@@ -114,6 +121,7 @@ export default function ProofVerifierPage() {
     setProofHex(PHASE1_PROOF_FIXTURE.proof_hex);
     setProofSourceLabel("Phase 1 Live Testnet Proof Bundle (14,592 bytes)");
     setVerifyResult(null);
+    toast("Loaded Phase 1 live Testnet proof bundle (14,592 B)");
   }
 
   async function handleVerifyOnChain() {
@@ -127,60 +135,101 @@ export default function ProofVerifierPage() {
         proofHex: proofHex.trim(),
       });
       setVerifyResult(res);
+      if (res.ok && res.verified) {
+        toast.success(
+          `Verified on-chain · ledger #${res.latestLedger ?? "?"}`,
+          {
+            description: `BN254 UltraHonk pairing passed in ${res.latencyMs} ms`,
+          }
+        );
+      } else {
+        toast.error(
+          `Blocked on-chain: ${res.errorCode ? `Error(Contract, ${res.errorCode})` : "Rejected"}`,
+          {
+            description: `Simulation rejected in ${res.latencyMs} ms`,
+          }
+        );
+      }
     } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
       setVerifyResult({
         ok: false,
         verified: false,
-        rawOutput: err instanceof Error ? err.message : String(err),
+        rawOutput: msg,
         latencyMs: 0,
       });
+      toast.error("Verification RPC error (fail-closed)", { description: msg });
     } finally {
       setVerifying(false);
     }
   }
 
-  async function runAdversarialCheck(key: "allowed" | "overcap" | "attacker" | "inflated") {
+  async function runAdversarialCheck(
+    key: "allowed" | "overcap" | "attacker" | "inflated",
+    silent = false
+  ) {
     setAdvResults((prev) => ({ ...prev, [key]: { status: "running" } }));
 
     if (key === "allowed") {
       const res = await simulatePolicyCanExecute(DEMO_CONTRACTOR_ADDRESS, 2400);
+      const passed = res.ok && res.allowed === true;
       setAdvResults((prev) => ({
         ...prev,
         allowed: {
           status: "done",
-          passedExpectation: res.ok && res.allowed === true,
+          passedExpectation: passed,
+          isRejection: false,
           rawOutput: res.rawOutput,
           latencyMs: res.latencyMs,
         },
       }));
+      if (!silent && passed) {
+        toast.success("Allowed on-chain: PayrollPolicy::can_execute -> true", {
+          description: `amount=2,400 within cap (${res.latencyMs} ms)`,
+        });
+      }
       return;
     }
 
     if (key === "overcap") {
       const res = await simulatePolicyCanExecute(DEMO_CONTRACTOR_ADDRESS, 50000);
+      const passed = res.ok && res.allowed === false;
       setAdvResults((prev) => ({
         ...prev,
         overcap: {
           status: "done",
-          passedExpectation: res.ok && res.allowed === false,
+          passedExpectation: passed,
+          isRejection: true,
           rawOutput: res.rawOutput,
           latencyMs: res.latencyMs,
         },
       }));
+      if (!silent && passed) {
+        toast.error("Blocked on-chain: PayrollPolicy::can_execute -> false", {
+          description: `amount=50,000 exceeds 10,000 cap (${res.latencyMs} ms)`,
+        });
+      }
       return;
     }
 
     if (key === "attacker") {
       const res = await simulatePolicyCanExecute(DEMO_ATTACKER_ADDRESS, 100);
+      const passed = res.ok && res.allowed === false;
       setAdvResults((prev) => ({
         ...prev,
         attacker: {
           status: "done",
-          passedExpectation: res.ok && res.allowed === false,
+          passedExpectation: passed,
+          isRejection: true,
           rawOutput: res.rawOutput,
           latencyMs: res.latencyMs,
         },
       }));
+      if (!silent && passed) {
+        toast.error("Blocked on-chain: PayrollPolicy::can_execute -> false", {
+          description: `Unlisted attacker rejected (${res.latencyMs} ms)`,
+        });
+      }
       return;
     }
 
@@ -190,83 +239,135 @@ export default function ProofVerifierPage() {
       threshold: 8000,
       proofHex: PHASE1_PROOF_FIXTURE.proof_hex,
     });
+    const passed = !res.ok && res.errorCode === "#3604";
     setAdvResults((prev) => ({
       ...prev,
       inflated: {
         status: "done",
-        passedExpectation: !res.ok && res.errorCode === "#3604",
+        passedExpectation: passed,
+        isRejection: true,
         rawOutput: res.rawOutput,
         latencyMs: res.latencyMs,
       },
     }));
+    if (!silent && passed) {
+      toast.error("Blocked on-chain: Error(Contract, #3604)", {
+        description: `InvalidProof rejected at ledger #${res.latestLedger ?? "?"} (${res.latencyMs} ms)`,
+      });
+    }
   }
 
   async function runAllAdversarialChecks() {
     await Promise.all([
-      runAdversarialCheck("allowed"),
-      runAdversarialCheck("overcap"),
-      runAdversarialCheck("attacker"),
-      runAdversarialCheck("inflated"),
+      runAdversarialCheck("allowed", true),
+      runAdversarialCheck("overcap", true),
+      runAdversarialCheck("attacker", true),
+      runAdversarialCheck("inflated", true),
     ]);
+    toast.success("All 4 live adversarial checks completed", {
+      description: "2400 -> true · 50000 -> false · attacker -> false · 8000 -> #3604",
+    });
   }
 
+  const proofBytes = Math.floor(proofHex.trim().length / 2);
+
+  const adversarialRows = [
+    {
+      key: "allowed" as const,
+      idx: "01",
+      title: "Allowlisted contractor within cap",
+      call: "PayrollPolicy::can_execute(contractor, 2400)",
+      expected: "true (allowed)",
+    },
+    {
+      key: "overcap" as const,
+      idx: "02",
+      title: "Over-cap payroll attempt (50,000 > 10,000)",
+      call: "PayrollPolicy::can_execute(contractor, 50000)",
+      expected: "false (blocked by max_cycle_spend)",
+    },
+    {
+      key: "attacker" as const,
+      idx: "03",
+      title: "Unlisted attacker recipient",
+      call: "PayrollPolicy::can_execute(attacker, 100)",
+      expected: "false (blocked by recipient allowlist)",
+    },
+    {
+      key: "inflated" as const,
+      idx: "04",
+      title: "Forged / inflated income threshold (8,000 > 7,400)",
+      call: "IncomeVerifier::verify_income_proof(..., threshold=8000)",
+      expected: "HostError: Error(Contract, #3604) InvalidProof",
+    },
+  ];
+
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-8">
+    <div className="max-w-[1160px] mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-8">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-6 border-b border-ink-800">
-        <div>
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-6 border-b border-hairline">
+        <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-wider text-emerald-400">
-              <ShieldCheck className="h-4 w-4" />
-              VeilPay Zero-Wallet Verifier
-            </span>
+            <span className="eyebrow">Zero-Wallet Verifier &amp; Adversarial Gate</span>
             {snapshotError ? (
               <StatusBadge status="failed" detail="RPC error" />
             ) : loadingSnapshot ? (
               <StatusBadge status="unverified" detail="syncing" />
             ) : (
-              <StatusBadge status="live" detail={`Ledger #${snapshot?.latestLedger ?? "?"}`} />
+              <StatusBadge
+                status="live"
+                detail={`ledger #${snapshot?.latestLedger ?? "?"}`}
+              />
             )}
           </div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-white mt-1">
+          <h1 className="font-display text-3xl sm:text-4xl font-normal text-ink">
             Verify Income Proofs &amp; Guardrails On-Chain
           </h1>
-          <p className="text-sm text-slate-400 mt-1 max-w-2xl">
-            Designed for landlords, lenders, visa desks, and hackathon judges. Every check below
-            executes live <span className="font-mono text-slate-300">simulateTransaction</span>{" "}
-            calls against our deployed Stellar Testnet contracts with zero wallet connection.
+          <p className="text-sm text-ink-muted max-w-2xl">
+            Built for landlords, lenders, visa desks, and judges. Every check below executes live{" "}
+            <span className="font-mono text-ink">simulateTransaction</span> calls against our
+            deployed Stellar Testnet contracts with zero wallet connection.
           </p>
         </div>
 
-        <a
-          href={explorerContractUrl(TESTNET_CONFIG.contracts.income_verifier)}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-ink-700 bg-ink-900 font-mono text-xs text-cyan-300 hover:border-cyan-400/50 shrink-0"
-        >
-          IncomeVerifier {shortAddress(TESTNET_CONFIG.contracts.income_verifier, 6, 6)}
-          <ExternalLink className="h-3.5 w-3.5" />
-        </a>
+        <div className="flex items-center gap-2 shrink-0">
+          <a
+            href={explorerContractUrl(TESTNET_CONFIG.contracts.income_verifier)}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-sm border border-hairline-strong bg-paper-raised px-3 py-1.5 font-mono text-[11px] text-ink hover:border-ink/40 tnum"
+          >
+            IncomeVerifier {shortAddress(TESTNET_CONFIG.contracts.income_verifier, 6, 4)}
+            <ExternalLink className="h-3 w-3 text-ink-muted" />
+          </a>
+          <CopyButton
+            value={TESTNET_CONFIG.contracts.income_verifier}
+            toastMessage="Copied IncomeVerifier contract ID"
+          />
+        </div>
       </div>
 
       {/* Live On-Chain Attestation Banner */}
-      <div className="rounded-2xl border border-emerald-500/35 bg-emerald-500/5 p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="space-y-1.5">
+      <div className="rounded-md border border-verified/30 bg-verified-tint/45 px-5 py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-mono text-emerald-300 uppercase tracking-wider">
-              Live On-Chain Attestation (IncomeVerifier::get_attestation)
+            <span className="eyebrow text-verified">
+              Live Attestation · IncomeVerifier::get_attestation
             </span>
             {snapshotError ? (
               <StatusBadge status="failed" />
             ) : loadingSnapshot ? (
-              <StatusBadge status="unverified" />
+              <StatusBadge status="unverified" detail="syncing" />
             ) : snapshot?.attestation ? (
-              <StatusBadge status="verified" detail={`Ledger #${snapshot.attestation.verifiedAtLedger}`} />
+              <StatusBadge
+                status="verified"
+                detail={`ledger #${snapshot.attestation.verifiedAtLedger}`}
+              />
             ) : (
               <StatusBadge status="unverified" />
             )}
           </div>
-          <div className="text-base font-semibold text-white">
+          <div className="text-sm sm:text-base font-semibold text-ink">
             {snapshotError
               ? `RPC Read Failed (Fail-Closed): ${snapshotError}`
               : loadingSnapshot
@@ -275,277 +376,303 @@ export default function ProofVerifierPage() {
                   ? `${DEMO_PERSONA.contractorName} (${shortAddress(snapshot.attestation.recipient, 6, 6)}) verified ≥ ${Number(snapshot.attestation.threshold).toLocaleString()} units across periods [${snapshot.attestation.periods.join(", ")}]`
                   : "No attestation found for default threshold."}
           </div>
-          <div className="text-xs font-mono text-emerald-200/80">
+          <div className="provenance">
             {snapshot?.attestation
-              ? `VK ${snapshot.vkLen} bytes · Zero bypasses · Anchored to PayrollToken`
-              : "Querying Testnet RPC…"}
+              ? `live · soroban-testnet.stellar.org · VK ${snapshot.vkLen} B · anchored to PayrollToken`
+              : "querying soroban-testnet.stellar.org"}
           </div>
         </div>
 
-        <a
-          href={explorerTxUrl(PHASE1_EVIDENCE.transactions.step5_verify_income_zk)}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-400 text-ink-950 font-semibold text-xs hover:bg-emerald-300 transition-colors shrink-0"
-        >
-          Inspect Phase 1 Verification Tx
-          <ExternalLink className="h-3.5 w-3.5" />
-        </a>
+        <Button asChild variant="outline" size="sm" className="shrink-0">
+          <a
+            href={explorerTxUrl(PHASE1_EVIDENCE.transactions.step5_verify_income_zk)}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Inspect Phase 1 Verify Tx
+            <ExternalLink className="h-3.5 w-3.5" />
+          </a>
+        </Button>
       </div>
 
-      {/* Main Grid: Verifier + Anchored Commitments */}
-      <div className="grid lg:grid-cols-12 gap-6">
-        {/* Interactive RPC Verifier */}
-        <div className="lg:col-span-7 rounded-2xl border border-ink-800 bg-ink-900/90 p-6 space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="text-lg font-bold text-white">
-                Live BN254 UltraHonk On-Chain Verification
-              </h2>
-              <p className="text-xs text-slate-400 mt-0.5">{proofSourceLabel}</p>
-            </div>
-            <button
-              onClick={loadPhase1Bundle}
-              className="px-3 py-1.5 rounded-lg border border-ink-700 bg-ink-950 text-xs font-mono text-slate-300 hover:text-white"
-            >
-              Load Phase 1 Proof Bundle
-            </button>
-          </div>
-
-          <div className="grid sm:grid-cols-3 gap-3">
-            <div className="sm:col-span-2">
-              <label className="text-xs text-slate-400">Contractor Address</label>
-              <input
-                type="text"
-                value={recipient}
-                onChange={(e) => setRecipient(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-ink-700 bg-ink-950 px-3 py-2 font-mono text-xs text-white focus:outline-none focus:border-cyan-400"
-              />
-            </div>
-            <div>
-              <label className="text-xs text-slate-400">Claimed Threshold</label>
-              <input
-                type="number"
-                value={threshold}
-                onChange={(e) => setThreshold(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-ink-700 bg-ink-950 px-3 py-2 font-mono text-xs text-white focus:outline-none focus:border-cyan-400"
-              />
-            </div>
-          </div>
-
+      {/* Single Showpiece Visual: Live Cryptographic Verification & Adversarial Matrix */}
+      <div className="rounded-md border border-hairline-strong bg-paper-raised overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline bg-paper-sunk/60 px-5 py-3.5">
           <div>
-            <div className="flex items-center justify-between">
-              <label className="text-xs text-slate-400">
-                UltraHonk Proof Hex (Keccak transcript, 14,592 bytes)
-              </label>
-              <span className="font-mono text-[11px] text-slate-500">
-                {Math.floor(proofHex.trim().length / 2).toLocaleString()} bytes
-              </span>
+            <div className="eyebrow">
+              Live Cryptographic Verification &amp; Adversarial Matrix
             </div>
-            <textarea
-              rows={4}
-              value={proofHex}
-              onChange={(e) => setProofHex(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-ink-700 bg-ink-950 p-3 font-mono text-[11px] text-slate-300 focus:outline-none focus:border-cyan-400"
-            />
+            <div className="text-sm font-semibold text-ink mt-0.5">
+              BN254 UltraHonk Simulation + 4 Live Guardrail Audits
+            </div>
           </div>
-
-          <button
-            onClick={handleVerifyOnChain}
-            disabled={verifying}
-            className="w-full py-3 px-4 rounded-xl bg-cyan-400 text-ink-950 font-semibold text-sm hover:bg-cyan-300 disabled:opacity-60 transition-colors inline-flex items-center justify-center gap-2"
-          >
-            {verifying ? (
+          <div className="flex flex-wrap items-center gap-3 font-mono text-[11px] text-ink-muted tnum">
+            <span>
+              Proof: <strong className="text-ink"><NumberFlow value={proofBytes} /> B</strong>
+            </span>
+            <span className="text-hairline-strong">·</span>
+            <span>
+              VK: <strong className="text-ink">{snapshot ? `${snapshot.vkLen} B` : "—"}</strong>
+            </span>
+            {verifyResult ? (
               <>
-                <RefreshCw className="h-4 w-4 animate-spin" />
-                Simulating BN254 Pairing on Testnet…
-              </>
-            ) : (
-              <>
-                <Sparkles className="h-4 w-4" />
-                Verify On-Chain via Soroban RPC
-              </>
-            )}
-          </button>
-
-          {verifyResult && (
-            <div
-              className={`rounded-xl border p-4 space-y-2 ${
-                verifyResult.ok && verifyResult.verified
-                  ? "border-emerald-500/40 bg-emerald-500/10"
-                  : "border-rose-500/40 bg-rose-500/10"
-              }`}
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span
-                  className={`inline-flex items-center gap-1.5 text-sm font-bold ${
-                    verifyResult.ok && verifyResult.verified
-                      ? "text-emerald-300"
-                      : "text-rose-300"
-                  }`}
-                >
-                  {verifyResult.ok && verifyResult.verified ? (
-                    <>
-                      <CheckCircle2 className="h-4 w-4" />
-                      VERIFIED ON-CHAIN (BN254 UltraHonk)
-                    </>
-                  ) : (
-                    <>
-                      <XCircle className="h-4 w-4" />
-                      REJECTED ON-CHAIN {verifyResult.errorCode ? `(${verifyResult.errorCode})` : ""}
-                    </>
-                  )}
+                <span className="text-hairline-strong">·</span>
+                <span>
+                  RPC: <strong className="text-ink"><NumberFlow value={verifyResult.latencyMs} /> ms</strong>
                 </span>
-                <StatusBadge
-                  status={verifyResult.ok && verifyResult.verified ? "verified" : "failed"}
-                  detail={`${verifyResult.latencyMs} ms`}
+              </>
+            ) : null}
+          </div>
+        </div>
+
+        {/* Part A: Interactive On-Chain Verifier + Anchored Commitments */}
+        <div className="grid lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-hairline">
+          <div className="lg:col-span-7 p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-semibold text-ink">
+                  Live BN254 UltraHonk On-Chain Verification
+                </h2>
+                <div className="provenance">{proofSourceLabel}</div>
+              </div>
+              <Button variant="outline" size="sm" onClick={loadPhase1Bundle}>
+                Load Phase 1 Bundle
+              </Button>
+            </div>
+
+            <div className="grid sm:grid-cols-3 gap-3">
+              <div className="sm:col-span-2 space-y-1">
+                <label className="text-xs text-ink-muted">Contractor Address</label>
+                <Input
+                  type="text"
+                  value={recipient}
+                  onChange={(e) => setRecipient(e.target.value)}
                 />
               </div>
-              <pre className="font-mono text-[11px] text-slate-200 bg-ink-950/80 rounded-lg p-3 overflow-x-auto whitespace-pre-wrap break-all">
-                {verifyResult.rawOutput}
-              </pre>
+              <div className="space-y-1">
+                <label className="text-xs text-ink-muted">Claimed Threshold</label>
+                <Input
+                  type="number"
+                  value={threshold}
+                  onChange={(e) => setThreshold(e.target.value)}
+                />
+              </div>
             </div>
-          )}
-        </div>
 
-        {/* Anchored On-Chain Commitments */}
-        <div className="lg:col-span-5 rounded-2xl border border-ink-800 bg-ink-900/90 p-6 space-y-4">
-          <div>
-            <div className="inline-flex items-center gap-1.5 font-mono text-[11px] text-cyan-300 uppercase tracking-wider">
-              <Lock className="h-3.5 w-3.5" />
-              Anchored in PayrollToken Storage
+            <div className="space-y-1">
+              <div className="flex items-center justify-between">
+                <label className="text-xs text-ink-muted">
+                  UltraHonk Proof Hex (Keccak transcript, 14,592 bytes)
+                </label>
+                <span className="provenance">
+                  {proofBytes.toLocaleString()} bytes
+                </span>
+              </div>
+              <textarea
+                rows={4}
+                value={proofHex}
+                onChange={(e) => setProofHex(e.target.value)}
+                className="w-full rounded-md border border-hairline-strong bg-paper p-2.5 font-mono text-[11px] text-ink focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ink tnum"
+              />
             </div>
-            <h2 className="text-lg font-bold text-white mt-1">
-              3 Immutable Grumpkin Commitments
-            </h2>
-            <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-              <span className="font-mono text-slate-200">IncomeVerifier</span> never trusts
-              caller-supplied commitments—it fetches <span className="font-mono">C0, C1, C2</span>{" "}
-              directly from <span className="font-mono">PayrollToken::get_receipt</span> to
-              assemble the 224-byte public inputs.
-            </p>
+
+            <Button
+              onClick={handleVerifyOnChain}
+              disabled={verifying}
+              size="lg"
+              className="w-full"
+            >
+              {verifying ? (
+                <>
+                  <RefreshCw className="h-4 w-4 animate-spin" />
+                  Simulating BN254 Pairing on Testnet…
+                </>
+              ) : (
+                <>
+                  <ShieldCheck className="h-4 w-4" />
+                  Verify On-Chain via Soroban RPC
+                </>
+              )}
+            </Button>
+
+            {verifyResult && (
+              <div
+                className={`rounded-sm border p-3.5 space-y-2 ${
+                  verifyResult.ok && verifyResult.verified
+                    ? "border-verified/30 bg-verified-tint/60"
+                    : "border-rejected/30 bg-rejected-tint/60"
+                }`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span
+                    className={`inline-flex items-center gap-1.5 text-xs font-semibold ${
+                      verifyResult.ok && verifyResult.verified
+                        ? "text-verified"
+                        : "text-rejected"
+                    }`}
+                  >
+                    {verifyResult.ok && verifyResult.verified ? (
+                      <>
+                        <CheckCircle2 className="h-4 w-4" />
+                        VERIFIED ON-CHAIN (BN254 UltraHonk)
+                      </>
+                    ) : (
+                      <>
+                        <XCircle className="h-4 w-4" />
+                        REJECTED ON-CHAIN{" "}
+                        {verifyResult.errorCode ? `(${verifyResult.errorCode})` : ""}
+                      </>
+                    )}
+                  </span>
+                  <StatusBadge
+                    status={verifyResult.ok && verifyResult.verified ? "verified" : "failed"}
+                    detail={`${verifyResult.latencyMs} ms`}
+                  />
+                </div>
+                <pre className="font-mono text-[11px] text-ink bg-paper-raised border border-hairline rounded-sm p-2.5 overflow-x-auto whitespace-pre-wrap break-all tnum">
+                  {verifyResult.rawOutput}
+                </pre>
+              </div>
+            )}
           </div>
 
-          <div className="space-y-3">
-            {(snapshot?.receipts ?? []).map((r, i) => (
-              <div
-                key={r.periodId}
-                className="rounded-xl border border-ink-800 bg-ink-950/80 p-3.5 space-y-1.5"
-              >
-                <div className="flex items-center justify-between text-xs font-mono">
-                  <span className="text-cyan-300 font-semibold">
-                    C{i} · Period #{r.periodId}
-                  </span>
-                  <span className="text-slate-500">Ledger #{r.ledgerSequence}</span>
-                </div>
-                <div className="font-mono text-[10px] text-slate-400 break-all bg-ink-900 rounded p-2">
-                  {r.commitmentHex64}
-                </div>
+          {/* Right 5 cols: Anchored Commitments */}
+          <div className="lg:col-span-5 p-5 space-y-3.5 bg-paper/60">
+            <div>
+              <div className="inline-flex items-center gap-1.5 eyebrow">
+                <Lock className="h-3 w-3" />
+                Anchored in PayrollToken Storage
               </div>
-            ))}
+              <h2 className="text-sm font-semibold text-ink mt-1">
+                3 Immutable Grumpkin Commitments
+              </h2>
+              <p className="text-xs text-ink-muted mt-1 leading-relaxed">
+                <span className="font-mono text-ink">IncomeVerifier</span> never trusts
+                caller-supplied commitments—it reads{" "}
+                <span className="font-mono text-ink">C0, C1, C2</span> directly from{" "}
+                <span className="font-mono text-ink">PayrollToken::get_receipt</span> to
+                assemble the 224-byte public inputs.
+              </p>
+            </div>
+
+            <div className="space-y-2.5">
+              {(snapshot?.receipts ?? []).map((r, i) => (
+                <div
+                  key={r.periodId}
+                  className="rounded-sm border border-hairline bg-paper-raised p-3 space-y-1.5"
+                >
+                  <div className="flex items-center justify-between text-xs font-mono tnum">
+                    <span className="font-semibold text-ink">
+                      C{i} · Period #{r.periodId}
+                    </span>
+                    <span className="text-ink-faint">ledger #{r.ledgerSequence}</span>
+                  </div>
+                  <div className="font-mono text-[10px] text-ink-muted break-all bg-paper border border-hairline rounded-sm p-2 tnum">
+                    {r.commitmentHex64}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <Separator />
+
+        {/* Part B: Audit-Ledger Adversarial Matrix ("Try to Break It") */}
+        <div className="p-5 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div className="eyebrow text-rejected">
+                Try to Break It · Live Adversarial Audit Ledger
+              </div>
+              <h2 className="text-base font-semibold text-ink mt-0.5">
+                4 Live Testnet RPC Rejections &amp; Guardrail Checks
+              </h2>
+            </div>
+            <Button
+              variant="destructive"
+              size="sm"
+              onClick={runAllAdversarialChecks}
+              className="shrink-0"
+            >
+              <Play className="h-3.5 w-3.5" />
+              Run All 4 Live Checks
+            </Button>
+          </div>
+
+          <div className="border border-hairline rounded-sm divide-y divide-hairline bg-paper">
+            {adversarialRows.map((item) => {
+              const state = advResults[item.key];
+              const isExpectedRejection = item.key !== "allowed";
+              return (
+                <div key={item.key} className="p-3.5 space-y-2.5">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div className="flex items-start gap-3 min-w-0">
+                      <span className="font-mono text-xs text-ink-faint pt-0.5 tnum">
+                        {item.idx}
+                      </span>
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="text-sm font-medium text-ink">{item.title}</div>
+                        <div className="font-mono text-[11px] text-ink-muted break-all">
+                          {item.call}
+                        </div>
+                        <div className="provenance">Expected: {item.expected}</div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0 self-start sm:self-center">
+                      {state.status === "done" && (
+                        <StatusBadge
+                          status={
+                            state.passedExpectation
+                              ? isExpectedRejection
+                                ? "failed"
+                                : "verified"
+                              : "unverified"
+                          }
+                          detail={
+                            state.passedExpectation
+                              ? isExpectedRejection
+                                ? `blocked · ${state.latencyMs} ms`
+                                : `allowed · ${state.latencyMs} ms`
+                              : "unexpected"
+                          }
+                        />
+                      )}
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => runAdversarialCheck(item.key)}
+                        disabled={state.status === "running"}
+                        className="font-mono text-[11px]"
+                      >
+                        {state.status === "running" ? "Simulating…" : "Simulate"}
+                      </Button>
+                    </div>
+                  </div>
+
+                  {state.status === "done" && state.rawOutput && (
+                    <div
+                      className={`rounded-sm border px-3 py-2 font-mono text-[11px] break-all tnum ${
+                        state.passedExpectation
+                          ? isExpectedRejection
+                            ? "border-rejected/25 bg-rejected-tint/50 text-rejected"
+                            : "border-verified/25 bg-verified-tint/50 text-verified"
+                          : "border-pending/30 bg-pending-tint/50 text-pending"
+                      }`}
+                    >
+                      {state.rawOutput}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+          <div className="provenance">
+            live · simulateTransaction against PayrollPolicy &amp; IncomeVerifier on soroban-testnet.stellar.org
           </div>
         </div>
       </div>
-
-      {/* Prominent "Try to Break It" Live Adversarial Guardrail Panel */}
-      <section className="rounded-2xl border border-rose-500/35 bg-ink-900/90 p-6 space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-ink-800">
-          <div>
-            <div className="inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-wider text-rose-400">
-              <ShieldAlert className="h-4 w-4" />
-              Try to Break It · Live Adversarial Guardrail Audit
-            </div>
-            <h2 className="text-xl font-bold text-white mt-1">
-              4 Live Testnet RPC Rejections &amp; Guardrail Checks
-            </h2>
-            <p className="text-xs text-slate-400 mt-0.5">
-              Click any check (or run all 4) to watch deployed Testnet contracts fail closed on
-              inflated proofs, over-cap payouts, and unauthorized attackers.
-            </p>
-          </div>
-
-          <button
-            onClick={runAllAdversarialChecks}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-rose-500 text-white font-semibold text-xs hover:bg-rose-400 transition-colors shrink-0"
-          >
-            <Play className="h-3.5 w-3.5" />
-            Run All 4 Live Checks
-          </button>
-        </div>
-
-        <div className="grid md:grid-cols-2 gap-4">
-          {[
-            {
-              key: "allowed" as const,
-              title: "1. Allowlisted Contractor Within Cap",
-              call: "PayrollPolicy::can_execute(contractor, 2400)",
-              expected: "Expected: true",
-            },
-            {
-              key: "overcap" as const,
-              title: "2. Over-Cap Payroll Attempt (50,000 > 10,000)",
-              call: "PayrollPolicy::can_execute(contractor, 50000)",
-              expected: "Expected: false (blocked by max_cycle_spend)",
-            },
-            {
-              key: "attacker" as const,
-              title: "3. Unlisted Attacker Recipient",
-              call: "PayrollPolicy::can_execute(attacker, 100)",
-              expected: "Expected: false (blocked by recipient allowlist)",
-            },
-            {
-              key: "inflated" as const,
-              title: "4. Forged / Inflated Income Threshold (8,000 > 7,400)",
-              call: "IncomeVerifier::verify_income_proof(..., threshold=8000)",
-              expected: "Expected: HostError: Error(Contract, #3604) InvalidProof",
-            },
-          ].map((item) => {
-            const state = advResults[item.key];
-            return (
-              <div
-                key={item.key}
-                className="rounded-xl border border-ink-800 bg-ink-950/80 p-4 flex flex-col justify-between gap-3"
-              >
-                <div className="space-y-1.5">
-                  <div className="flex items-start justify-between gap-2">
-                    <h3 className="text-sm font-semibold text-white">{item.title}</h3>
-                    <button
-                      onClick={() => runAdversarialCheck(item.key)}
-                      disabled={state.status === "running"}
-                      className="px-2.5 py-1 rounded-lg bg-ink-800 border border-ink-700 text-[11px] font-mono text-cyan-300 hover:border-cyan-400/50 disabled:opacity-50 shrink-0"
-                    >
-                      {state.status === "running" ? "Running…" : "Simulate"}
-                    </button>
-                  </div>
-                  <div className="font-mono text-[11px] text-slate-300 break-all">
-                    {item.call}
-                  </div>
-                  <div className="text-[11px] text-slate-500">{item.expected}</div>
-                </div>
-
-                {state.status === "done" && (
-                  <div
-                    className={`rounded-lg border p-2.5 font-mono text-[11px] break-all space-y-1.5 ${
-                      state.passedExpectation
-                        ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-200"
-                        : "border-rose-500/40 bg-rose-500/10 text-rose-200"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <StatusBadge
-                        status={state.passedExpectation ? "verified" : "failed"}
-                        detail={state.passedExpectation ? "gate enforced" : "unexpected"}
-                      />
-                      <span className="text-[10px]">{state.latencyMs} ms</span>
-                    </div>
-                    <div className="text-[10px] opacity-90">{state.rawOutput}</div>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </section>
     </div>
   );
 }
