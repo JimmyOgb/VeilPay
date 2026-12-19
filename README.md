@@ -1,49 +1,60 @@
 # VeilPay
 
-**Private global payroll on Stellar with live Blend Capital v2 treasury float yield, OpenZeppelin v0.8.0 Smart Account policy enforcement, and one-click BN254 UltraHonk ZK Proof of Income.**
+**Private global payroll on Stellar: employers earn live Blend Capital v2 yield on idle treasury float, enforce OpenZeppelin v0.8.0 Smart Account spending policies, pay remote contractors confidentially, and let workers prove income on-chain in one click with BN254 UltraHonk ZK proofs.**
 
-| Field | Value |
-| :--- | :--- |
-| **Live Web App** | [https://veilpay-dusky.vercel.app](https://veilpay-dusky.vercel.app) |
-| **Network & RPC** | Stellar Testnet (`https://soroban-testnet.stellar.org`, Protocol 30 BN254) |
-| **Live ZK Attestation Tx** | [`3fae4833...d76b1791`](https://stellar.expert/explorer/testnet/tx/3fae483323a82019366f667ae389bb8c7f2d46629c577d12d91d8e9cd76b1791) |
-| **Live Blend v2 Yield Supply Tx** | [`ebbaa40e...8e0b84f2`](https://stellar.expert/explorer/testnet/tx/ebbaa40ecda9c0b3199cbe1085a90d513bd1f5f67024870813cd038b8e0b84f2) |
-| **Live SmartAccount `PayrollPolicy::enforce` Tx** | [`672bfa8e...dab6c5a7`](https://stellar.expert/explorer/testnet/tx/672bfa8ea1c2eaa1f811f97ffa1af42e1a03d9729be3e127b6060bd9dab6c5a7) |
+[![Live App](https://img.shields.io/badge/Live_App-veilpay--dusky.vercel.app-111110?style=flat-square)](https://veilpay-dusky.vercel.app)
+[![Zero-Wallet Verifier](https://img.shields.io/badge/Zero--Wallet_Verifier-%2Fproof-15803D?style=flat-square)](https://veilpay-dusky.vercel.app/proof)
+[![60s Walkthrough](https://img.shields.io/badge/Walkthrough-%2Ftutorial-57534E?style=flat-square)](https://veilpay-dusky.vercel.app/tutorial)
+[![Network](https://img.shields.io/badge/Stellar_Testnet-Protocol_30_BN254-111110?style=flat-square)](https://stellar.expert/explorer/testnet/contract/CBGGU7TZBYAEE6BLBWJGKU7GMNMJDNZOCCGKPQBOH7DU5A4V4FNSTAT5)
+[![License: MIT](https://img.shields.io/badge/License-MIT-57534E?style=flat-square)](LICENSE)
+
+### At a Glance (Live on Stellar Testnet)
+- **Live Blend Capital v2 Float:** `500.0000 XLM` deposited into `TreasuryVault` and `200.0000 XLM` supplied into live Blend Capital v2 Pool (`CCEBVD...4HGF`).
+- **Live Smart Account Policy Enforcement:** `EmployerSmartAccount::__check_auth` → `PayrollPolicy::enforce` executed live on Testnet ([`672bfa8e...c5a7`](https://stellar.expert/explorer/testnet/tx/672bfa8ea1c2eaa1f811f97ffa1af42e1a03d9729be3e127b6060bd9dab6c5a7), ledger `#6333473`), mutating live `cached_cycle_spend = 2,400` and `remaining_cycle_budget = 7,600`.
+- **3 Anchored Grumpkin Payroll Receipts:** Confidential paydays (`2,400` / `2,400` / `2,600`) recorded immutable 64-byte commitments (`C0, C1, C2`) via `PayrollHooks::on_transfer`.
+- **Live BN254 UltraHonk Verification & Serverless Prover:** 14,592-byte Keccak UltraHonk proof verified on-chain at ledger `#6332358` ([`3fae4833...1791`](https://stellar.expert/explorer/testnet/tx/3fae483323a82019366f667ae389bb8c7f2d46629c577d12d91d8e9cd76b1791)) and reproducible live via `POST /api/prove` (`@noir-lang/noir_js@1.0.0-beta.9` + `@aztec/bb.js@0.87.0`).
 
 ---
 
 ## How to run
 
-All 9 deployed Stellar Testnet contract IDs and the public RPC URL (`https://soroban-testnet.stellar.org`) are baked into [`web/src/lib/contracts.ts`](web/src/lib/contracts.ts) (synced from [`deployments/testnet.json`](deployments/testnet.json)).
+### Option A — Verify Live in Under 60 Seconds (Zero Wallet, Zero Install)
+1. **Verify On-Chain & Trigger Guardrails:** Open [`https://veilpay-dusky.vercel.app/proof`](https://veilpay-dusky.vercel.app/proof), click **Verify On-Chain via Soroban RPC** (runs live `simulateTransaction` against `IncomeVerifier`), then click **Run All 4 Live Checks** to trigger live Testnet rejections (`threshold=8000` → `Error(Contract, #3604)`, `amount=50000` → `false`, `attacker=100` → `false`).
+2. **Inspect Treasury & Generate a Real ZK Proof:** Open [`https://veilpay-dusky.vercel.app/app`](https://veilpay-dusky.vercel.app/app) in Read-Only Live Testnet Explorer mode, switch to the **Contractor Private Inbox** tab, and click **Generate Real UltraHonk Proof** to execute Noir + Barretenberg `0.87.0` live via `POST /api/prove`.
+3. **Follow the Timed Checklist or Call Live JSON Endpoints:** Open [`https://veilpay-dusky.vercel.app/tutorial`](https://veilpay-dusky.vercel.app/tutorial) or query the fail-closed APIs directly:
 
-### Prerequisites
-- Node.js 20+ and npm (for the web app and Noir UltraHonk prover)
-- Optional: Rust + `cargo` (to run the 8 Soroban contract unit/adversarial tests)
-- Optional: Stellar CLI (to re-deploy or re-run the full Testnet E2E script)
+```bash
+# Allowed contractor within rolling cycle cap -> allowed: true, status: "verified"
+curl "https://veilpay-dusky.vercel.app/api/policy-check?recipient=GDUVERX6GQQBYEOKXQK2ZKWX36AJ3FXVRYY35INZIREZUJWGCTLWIA6S&amount=2400"
 
-### Environment Variables
-- **None required** for default Stellar Testnet mode.
-- Optional override: `NEXT_PUBLIC_STELLAR_RPC_URL` (defaults to `https://soroban-testnet.stellar.org`).
+# Over-cap attempt (50,000 > 10,000) -> allowed: false, status: "failed"
+curl "https://veilpay-dusky.vercel.app/api/policy-check?recipient=GDUVERX6GQQBYEOKXQK2ZKWX36AJ3FXVRYY35INZIREZUJWGCTLWIA6S&amount=50000"
 
-### Single Command to Start the Demo
+# On-chain ZK income attestation + 3 anchored commitments -> status: "verified"
+curl "https://veilpay-dusky.vercel.app/api/attestation?recipient=GDUVERX6GQQBYEOKXQK2ZKWX36AJ3FXVRYY35INZIREZUJWGCTLWIA6S&threshold=6000"
+```
+
+### Option B — Run Web App Locally (Zero `.env` Required)
+- **Prerequisites:** Node.js 20+ and npm.
+- **Environment Variables:** **None required** for default Stellar Testnet mode. All 9 deployed Testnet contract IDs and `https://soroban-testnet.stellar.org` are baked into [`web/src/lib/contracts.ts`](web/src/lib/contracts.ts) (synced from [`deployments/testnet.json`](deployments/testnet.json)). Optional override: `NEXT_PUBLIC_STELLAR_RPC_URL`.
+- **Single command to start the demo:**
+
 ```bash
 cd web && npm install && npm run dev
 ```
 
-Then open `http://localhost:3000` (or the live deployment at `https://veilpay-dusky.vercel.app`). No wallet extension or API key is required to inspect live Testnet telemetry, generate a real BN254 UltraHonk proof, or verify proofs and adversarial rejections on-chain.
+Open `http://localhost:3000`.
 
-### Run Contract Tests & Live API Checks
+### Option C — Run Soroban Contract & Adversarial Tests
+- **Prerequisites:** Rust toolchain + `wasm32v1-none` target (`rustup target add wasm32v1-none`).
+- **Run all 8 Rust unit & adversarial tests (observed: 8 passed, 0 failed):**
+
 ```bash
-# Rust workspace unit & adversarial tests (8 passed, 0 failed)
 cargo test --workspace
-
-# Live fail-closed JSON endpoints (against local or production URL)
-curl "https://veilpay-dusky.vercel.app/api/policy-check?recipient=GDUVERX6GQQBYEOKXQK2ZKWX36AJ3FXVRYY35INZIREZUJWGCTLWIA6S&amount=2400"
-curl "https://veilpay-dusky.vercel.app/api/policy-check?recipient=GDUVERX6GQQBYEOKXQK2ZKWX36AJ3FXVRYY35INZIREZUJWGCTLWIA6S&amount=50000"
-curl "https://veilpay-dusky.vercel.app/api/attestation?recipient=GDUVERX6GQQBYEOKXQK2ZKWX36AJ3FXVRYY35INZIREZUJWGCTLWIA6S&threshold=6000"
 ```
 
-### Optional: Re-Run Full Live Testnet Deployment & E2E Script
+- **Optional — Re-deploy & re-run the full live Stellar Testnet E2E harness:**
+
 ```bash
 ./scripts/run-e2e-testnet.sh
 ```
@@ -53,128 +64,139 @@ curl "https://veilpay-dusky.vercel.app/api/attestation?recipient=GDUVERX6GQQBYEO
 
 ---
 
-## 1. Overview & Stellar Primitives
+## Problem, Real-World Utility & Sustainable Business Model
 
-Global teams paying remote contractors face three tradeoffs: international wires and EOR platforms charge **3–7% in FX/wire fees**, public crypto payroll **exposes every employee's exact salary on-chain**, and remote workers are left with **forgeable PDF paystubs** when applying for housing, loans, or visas.
+Three structural blockers keep real-world global payroll off public blockchains:
+1. **Salary Exposure:** Plain on-chain transfers expose every contractor's exact compensation permanently to coworkers, competitors, and block explorers.
+2. **Unverifiable Contractor Income:** Remote workers paid via crypto or cross-border rails rely on editable PDF paystubs that landlords, banks, and visa desks routinely reject—unless the worker exposes their entire wallet history.
+3. **Idle Treasury Float & High Wire Fees:** Traditional international wires and EOR middlemen charge 3–7% in FX/wire fees, while standard crypto payroll leaves pre-funded treasury cash sitting idle at 0% until payday.
 
-VeilPay combines four Stellar primitives into one end-to-end workflow:
+### Plain Public Payroll vs. VeilPay
 
-| Stellar Primitive | Role in VeilPay | What Breaks If Removed | Repo Location |
-| :--- | :--- | :--- | :--- |
-| **OpenZeppelin v0.8.0 Confidential Tokens** | Hides salary amounts on-chain while `Hooks::on_transfer` atomically logs immutable 64-byte Grumpkin Pedersen commitments per pay period. | Every contractor's exact salary leaks publicly on-chain. | [`contracts/payroll-token/src/lib.rs`](contracts/payroll-token/src/lib.rs) |
-| **Blend Capital v2 Yield Pool** | Routes idle plain SEP-41 treasury float into the live Blend v2 Testnet pool until payday, recalling liquidity when payroll runs. | Company treasury cash sits idle at 0% and VeilPay loses its treasury yield-share model. | [`contracts/treasury-vault/src/lib.rs`](contracts/treasury-vault/src/lib.rs), [`contracts/treasury-vault/src/yield_adapter.rs`](contracts/treasury-vault/src/yield_adapter.rs) |
-| **OpenZeppelin v0.8.0 Smart Accounts & Policies** | Enforces rolling cycle spend caps (`max_cycle_spend`, `cycle_ledgers`) and an explicit recipient allowlist on `EmployerSmartAccount`. | A compromised payroll runner or bug could drain the treasury to an unlisted address. | [`contracts/payroll-policy/src/lib.rs`](contracts/payroll-policy/src/lib.rs), [`infra/oz-smart-account/src/lib.rs`](infra/oz-smart-account/src/lib.rs) |
-| **Protocol 30 BN254 + Noir UltraHonk Verifier** | Verifies `sum(period_1..3) >= threshold` natively on-chain via `ultrahonk_soroban_verifier v0.1.1` against commitments read directly from `PayrollToken`. | Workers must fall back to forgeable PDF paystubs or expose their exact private salaries. | [`contracts/income-verifier/src/lib.rs`](contracts/income-verifier/src/lib.rs), [`circuits/income_threshold/src/main.nr`](circuits/income_threshold/src/main.nr) |
+| Dimension | Plain Public Payroll / International Wires | VeilPay on Stellar |
+| :--- | :--- | :--- |
+| **Salary Privacy** | Every payout amount is permanently public on block explorers. | Hidden via OpenZeppelin v0.8.0 Confidential Tokens; only 64-byte Grumpkin Pedersen commitments anchor on-chain. |
+| **Idle Payroll Cash** | Sits idle at 0% APY or loses 3–7% to wire and FX fees. | Routed to live Blend Capital v2 pool to earn yield until the payday ledger. |
+| **Treasury Guardrails** | Single hot key can drain the full treasury to any address. | OpenZeppelin v0.8.0 `EmployerSmartAccount` + `PayrollPolicy` enforce rolling cycle spend caps and explicit recipient allowlists. |
+| **Proof of Income** | Forgeable PDF paystubs or exposing an entire wallet history. | One-click 14,592-byte Noir UltraHonk proof verified natively on-chain via Protocol 30 BN254—zero wallet needed. |
 
-### Business Model
-- **Employers (B2B SaaS + Yield Share):** Flat **$10/active contractor/month** + **10% share of Blend v2 treasury float yield**, reducing cross-border payroll costs versus 3–7% wire/FX fees while keeping salaries confidential on-chain.
-- **Verifiers (Landlords, Lenders, Visa Desks):** Pay-per-verification API (**$0.50–$2.00/attestation**, x402-ready) for cryptographically anchored income proofs instead of editable PDF paystubs.
-
----
-
-## 2. Walkthrough of Application Routes
-
-1. **`/` (Landing & Live Telemetry):** Live Stellar Testnet RPC reads from `TreasuryVault` (`500.0000 XLM` deposited, `200.0000 XLM` earning yield in Blend v2), `PayrollToken` (`3/3 receipts`), `IncomeVerifier` (latest verified attestation ledger), and the 9-contract registry.
-2. **`/tutorial` (60-Second Walkthrough):** Step-by-step guide with copyable `curl` and CLI verification commands.
-3. **`/app` (Employer & Contractor Console — Read-Only Explorer Mode):**
-   - **Employer Tab:** Inspect live `TreasuryVault` balances, Blend v2 float, `PayrollPolicy` guardrails (`max_cycle_spend = 10,000`, `cycle_ledgers = 17,280`), and Period 1–3 encrypted receipts. Optionally connect **Varial (Freighter)** or **MetaMask (Stellar Snap)** to sign live Testnet writes.
-   - **Contractor Private Inbox Tab (`Adaeze Okonkwo`):** Inspect live on-chain Grumpkin commitments (`C0, C1, C2`), choose a threshold (e.g. `>= 6,000`), click **Generate Real UltraHonk Proof** (runs pinned `@noir-lang/noir_js@1.0.0-beta.9` + `@aztec/bb.js@0.87.0` live via `POST /api/prove`), and send it straight to `/proof`.
-4. **`/proof` (Zero-Wallet ZK Verifier & Adversarial Audit Ledger):**
-   - Click **Verify On-Chain via Soroban RPC** to run a live `simulateTransaction` BN254 UltraHonk verification against `IncomeVerifier` (`CBGGU7...STAT5`) with zero wallet.
-   - Click **Run All 4 Live Checks** to execute live Testnet contract checks:
-     - `PayrollPolicy::can_execute(contractor, 2400)` → `true`
-     - `PayrollPolicy::can_execute(contractor, 50000)` → `false` (blocked by `max_cycle_spend`)
-     - `PayrollPolicy::can_execute(attacker, 100)` → `false` (blocked by `allowed_recipients`)
-     - `IncomeVerifier::verify_income_proof(..., threshold=8000)` → **`HostError: Error(Contract, #3604)` (`InvalidProof`)**
+### Business Model & Willingness to Pay
+- **Employers (B2B SaaS + Yield Share):** Flat **$8–$15/active contractor/month** plus a small share of live Blend Capital v2 treasury float yield—materially cheaper than 3–7% international wire/FX fees while keeping salaries confidential on-chain.
+- **Verifiers (Landlords, Lenders, Visa Desks):** Pay-per-attestation API (**$0.50–$2.00/check**, x402-ready) replacing slow HR verification letters and forgeable PDF paystubs with cryptographically anchored on-chain proofs.
 
 ---
 
-## 3. Architecture
+## Architecture & Load-Bearing Stellar Primitives
 
 ```mermaid
 flowchart LR
-    subgraph Client["Frontend & API Surface (web/ - Next.js)"]
-        UI["Routes: /, /app, /proof, /tutorial"]
-        AgentAPI["JSON APIs: /api/policy-check, /api/attestation"]
-        Prover["/api/prove (Noir 1.0.0-beta.9 + bb.js 0.87.0 Keccak)"]
-    end
-
-    subgraph OnChain["Stellar Testnet (Soroban Protocol 30)"]
-        Vault["TreasuryVault (SEP-41 Float)"]
-        Blend["Blend Capital v2 Pool (Live Yield)"]
-        SA["EmployerSmartAccount (OZ v0.8.0)"]
-        Policy["PayrollPolicy (Rolling Cap + Allowlist)"]
-        Token["PayrollToken (OZ v0.8.0 Confidential + Receipt Hooks)"]
-        Verifier["IncomeVerifier (BN254 UltraHonk v0.1.1)"]
-    end
-
-    UI -->|"Live simulateTransaction (Zero-Wallet)"| Vault
-    UI -->|"Live simulateTransaction (Zero-Wallet)"| Policy
-    UI -->|"Live simulateTransaction (Zero-Wallet)"| Token
-    UI -->|"Live simulateTransaction (Zero-Wallet)"| Verifier
-    AgentAPI -->|"Fail-Closed Live RPC"| Policy
-    AgentAPI -->|"Fail-Closed Live RPC"| Verifier
-    UI -->|"Private Witness"| Prover
-    Prover -->|"14,592-byte UltraHonk Proof"| UI
-    Vault <-->|"supply / withdraw"| Blend
-    Vault -->|"fund_payroll_account"| Token
-    SA -->|"__check_auth -> enforce"| Policy
-    Verifier -->|"get_receipt(employee, 1..3)"| Token
+    Employer["Employer (Treasury Admin)"] --> Vault["TreasuryVault (SEP-41 Float)"]
+    Vault <-->|"supply / withdraw"| Blend["Blend Capital v2 Pool (Live Yield)"]
+    Vault -->|"fund_payroll_account"| Token["PayrollToken (OZ v0.8.0 Confidential + Hooks::on_transfer)"]
+    SA["EmployerSmartAccount (OZ v0.8.0 + PayrollPolicy)"] -->|"__check_auth -> enforce"| Vault
+    SA -->|"__check_auth -> enforce"| Token
+    Token -->|"C0, C1, C2 Grumpkin Receipts"| Verifier["IncomeVerifier (Protocol 30 BN254 UltraHonk)"]
+    Contractor["Contractor (Private Opening + Noir/bb.js)"] -->|"14,592 B UltraHonk Proof"| Verifier
+    Verifier -->|"Zero-Wallet RPC Simulation"| ProofUI["Zero-Wallet Verifier (/proof)"]
+    Verifier -->|"Fail-Closed JSON"| AgentAPI["Agent APIs (/api/*, SKILL.md)"]
+    SA -->|"can_execute pre-flight"| AgentAPI
 ```
 
-- **Trust Boundary:** Private salary witnesses (`amounts`, `blindings`) never touch on-chain storage; contracts hold only commitments, vault accounting, policy rules, and the pinned 1,760-byte UltraHonk VK.
-- **Anchored Public Inputs:** `IncomeVerifier` reads `C0, C1, C2` directly from `PayrollToken` storage via cross-contract call so provers cannot supply forged commitments.
-- **Fail-Closed Everywhere:** UI routes and `/api/*` endpoints surface explicit `verified`, `live`, `failed`, or `unverified` states and never fall back to mock data.
+- **Custody & Privacy Boundary:** Private salary witnesses (`amounts`, `blindings`) never touch on-chain storage. Contracts hold only Grumpkin Pedersen commitments, vault accounting, Smart Account policy rules, and the pinned 1,760-byte UltraHonk VK.
+- **Anchored Public Inputs:** `IncomeVerifier` reads `C0, C1, C2` directly from `PayrollToken::get_receipt` via cross-contract call so provers cannot substitute forged commitments.
+
+### Load-Bearing 2026 Stellar Primitives
+
+| Primitive | Load-Bearing Role | What Breaks If Removed | Repo Location |
+| :--- | :--- | :--- | :--- |
+| **Blend Capital v2** | Supplies idle plain SEP-41 payroll float into the live Blend v2 Testnet pool until payday and recalls it when needed. | Treasury float sits idle at 0% and VeilPay loses its treasury yield-share model. | [`contracts/treasury-vault/src/lib.rs`](contracts/treasury-vault/src/lib.rs), [`contracts/treasury-vault/src/yield_adapter.rs`](contracts/treasury-vault/src/yield_adapter.rs) |
+| **OpenZeppelin v0.8.0 Smart Accounts** | Enforces rolling cycle spend caps (`max_cycle_spend`, `cycle_ledgers`) and recipient allowlists via `EmployerSmartAccount::__check_auth` → `PayrollPolicy::enforce`. | A compromised payroll runner or bug can drain the entire treasury to an arbitrary address. | [`contracts/payroll-policy/src/lib.rs`](contracts/payroll-policy/src/lib.rs), [`infra/oz-smart-account/src/lib.rs`](infra/oz-smart-account/src/lib.rs) |
+| **OpenZeppelin v0.8.0 Confidential Tokens** | Hides salary amounts on-chain while `PayrollHooks::on_transfer` atomically anchors immutable 64-byte Grumpkin Pedersen commitments per pay period. | Every contractor's exact salary leaks publicly on-chain, and `IncomeVerifier` has no anchored receipts to verify against. | [`contracts/payroll-token/src/lib.rs`](contracts/payroll-token/src/lib.rs) |
+| **Noir / Protocol 30 BN254 UltraHonk** | Verifies `sum(amounts[0..3]) >= threshold` natively on-chain via `ultrahonk_soroban_verifier v0.1.1` against `PayrollToken` commitments. | Contractors cannot prove income thresholds without revealing exact paychecks or reverting to forgeable PDFs. | [`contracts/income-verifier/src/lib.rs`](contracts/income-verifier/src/lib.rs), [`circuits/income_threshold/src/main.nr`](circuits/income_threshold/src/main.nr) |
 
 ---
 
-## 4. Deployed Testnet Contracts & Proof Artifacts
+## Deployed Testnet Contracts & Verifiable On-Chain Receipts
 
-See [`EVIDENCE.md`](EVIDENCE.md) for the complete ledger receipt table, `cargo test` output, automated browser QA log (`evidence/phase2-qa-check.log`), production smoke log (`evidence/phase2-vercel-prod-smoke.log`), and live Smart Account `PayrollPolicy::enforce` receipts (`evidence/phase3-audit-live-tx.json`).
+All 9 contracts are deployed on **Stellar Testnet** (`https://soroban-testnet.stellar.org`). All 7 VeilPay & OpenZeppelin v0.8.0 contract instances were TTL-extended by **+518,400 ledgers (~30 days)** on `2026-12-19`.
 
-| Contract | Testnet Contract ID | Explorer |
+### 9 Deployed Stellar Testnet Contracts
+
+| Contract | Layer | Testnet Contract ID | Explorer |
+| :--- | :--- | :--- | :--- |
+| `TreasuryVault` | Core | `CAPR24OYSJDK7GCYIYLOYJ3BCLFDOA6NRDZEQHGXK4CATFKG2RLROGUD` | [Stellar Expert](https://stellar.expert/explorer/testnet/contract/CAPR24OYSJDK7GCYIYLOYJ3BCLFDOA6NRDZEQHGXK4CATFKG2RLROGUD) |
+| `PayrollToken` | Core | `CBWXBEQTH3ZJXVU3F4NVZJKUJKSKYUDNMQ2OIE23KLCJ4ZCXVHPA3LBR` | [Stellar Expert](https://stellar.expert/explorer/testnet/contract/CBWXBEQTH3ZJXVU3F4NVZJKUJKSKYUDNMQ2OIE23KLCJ4ZCXVHPA3LBR) |
+| `PayrollPolicy` | Core | `CBPPPF5H74TPYH67562DYMHWFMNYIE7PDWT2X74VGOORCC3CXQV2F2SF` | [Stellar Expert](https://stellar.expert/explorer/testnet/contract/CBPPPF5H74TPYH67562DYMHWFMNYIE7PDWT2X74VGOORCC3CXQV2F2SF) |
+| `IncomeVerifier` | Core | `CBGGU7TZBYAEE6BLBWJGKU7GMNMJDNZOCCGKPQBOH7DU5A4V4FNSTAT5` | [Stellar Expert](https://stellar.expert/explorer/testnet/contract/CBGGU7TZBYAEE6BLBWJGKU7GMNMJDNZOCCGKPQBOH7DU5A4V4FNSTAT5) |
+| `EmployerSmartAccount` | OZ v0.8.0 | `CCOWUDXJVLNLCGEBDJVKTFH44XJ62SP5LOHOH36LJDY67TNK4QTU7O6N` | [Stellar Expert](https://stellar.expert/explorer/testnet/contract/CCOWUDXJVLNLCGEBDJVKTFH44XJ62SP5LOHOH36LJDY67TNK4QTU7O6N) |
+| `OzAuditor` | OZ v0.8.0 | `CDKRKFGAOPBDF2RT27CEQP5QUYMT6G2MP466PZ573VYHHQDYQXMC7BAX` | [Stellar Expert](https://stellar.expert/explorer/testnet/contract/CDKRKFGAOPBDF2RT27CEQP5QUYMT6G2MP466PZ573VYHHQDYQXMC7BAX) |
+| `OzVerifier` | OZ v0.8.0 | `CBD26QM3S5UQZO42RGRYEAC42OFSAIIOCBKY43NZJUTIWU3UYICC53MR` | [Stellar Expert](https://stellar.expert/explorer/testnet/contract/CBD26QM3S5UQZO42RGRYEAC42OFSAIIOCBKY43NZJUTIWU3UYICC53MR) |
+| Blend Capital v2 Pool | External DeFi | `CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF` | [Stellar Expert](https://stellar.expert/explorer/testnet/contract/CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF) |
+| Native XLM SAC | External Asset | `CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC` | [Stellar Expert](https://stellar.expert/explorer/testnet/contract/CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC) |
+
+### Live E2E & Audit Transaction Hashes
+
+| Action | Detail | Transaction Hash (Stellar Expert) |
 | :--- | :--- | :--- |
-| `TreasuryVault` | `CAPR24OYSJDK7GCYIYLOYJ3BCLFDOA6NRDZEQHGXK4CATFKG2RLROGUD` | [Stellar Expert](https://stellar.expert/explorer/testnet/contract/CAPR24OYSJDK7GCYIYLOYJ3BCLFDOA6NRDZEQHGXK4CATFKG2RLROGUD) |
-| `PayrollToken` | `CBWXBEQTH3ZJXVU3F4NVZJKUJKSKYUDNMQ2OIE23KLCJ4ZCXVHPA3LBR` | [Stellar Expert](https://stellar.expert/explorer/testnet/contract/CBWXBEQTH3ZJXVU3F4NVZJKUJKSKYUDNMQ2OIE23KLCJ4ZCXVHPA3LBR) |
-| `PayrollPolicy` | `CBPPPF5H74TPYH67562DYMHWFMNYIE7PDWT2X74VGOORCC3CXQV2F2SF` | [Stellar Expert](https://stellar.expert/explorer/testnet/contract/CBPPPF5H74TPYH67562DYMHWFMNYIE7PDWT2X74VGOORCC3CXQV2F2SF) |
-| `IncomeVerifier` | `CBGGU7TZBYAEE6BLBWJGKU7GMNMJDNZOCCGKPQBOH7DU5A4V4FNSTAT5` | [Stellar Expert](https://stellar.expert/explorer/testnet/contract/CBGGU7TZBYAEE6BLBWJGKU7GMNMJDNZOCCGKPQBOH7DU5A4V4FNSTAT5) |
-| `EmployerSmartAccount` | `CCOWUDXJVLNLCGEBDJVKTFH44XJ62SP5LOHOH36LJDY67TNK4QTU7O6N` | [Stellar Expert](https://stellar.expert/explorer/testnet/contract/CCOWUDXJVLNLCGEBDJVKTFH44XJ62SP5LOHOH36LJDY67TNK4QTU7O6N) |
-| `OzAuditor` | `CDKRKFGAOPBDF2RT27CEQP5QUYMT6G2MP466PZ573VYHHQDYQXMC7BAX` | [Stellar Expert](https://stellar.expert/explorer/testnet/contract/CDKRKFGAOPBDF2RT27CEQP5QUYMT6G2MP466PZ573VYHHQDYQXMC7BAX) |
-| `OzVerifier` | `CBD26QM3S5UQZO42RGRYEAC42OFSAIIOCBKY43NZJUTIWU3UYICC53MR` | [Stellar Expert](https://stellar.expert/explorer/testnet/contract/CBD26QM3S5UQZO42RGRYEAC42OFSAIIOCBKY43NZJUTIWU3UYICC53MR) |
-| Blend Capital v2 Pool | `CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF` | [Stellar Expert](https://stellar.expert/explorer/testnet/contract/CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF) |
-| Native XLM SAC | `CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC` | [Stellar Expert](https://stellar.expert/explorer/testnet/contract/CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC) |
+| `TreasuryVault::deposit_float` | `5,000,000,000` stroops (`500.0000 XLM`) | [`c93f7592...0817b94b`](https://stellar.expert/explorer/testnet/tx/c93f75926fda7300950fa90496df0d74299117dc52815e504a68ed840817b94b) |
+| `TreasuryVault::deploy_idle_to_yield` | `2,000,000,000` stroops (`200.0000 XLM`) → Blend v2 Pool | [`ebbaa40e...8e0b84f2`](https://stellar.expert/explorer/testnet/tx/ebbaa40ecda9c0b3199cbe1085a90d513bd1f5f67024870813cd038b8e0b84f2) |
+| `EmployerSmartAccount::install_payroll_rule` (Rule #1) | `PayrollPolicy` on `PayrollToken` (`cap = 10,000`, `17,280` ledgers) | [`4521acf1...a6ad04caa`](https://stellar.expert/explorer/testnet/tx/4521acf13693c2dcc9c1761c1da630987785cf9ce62ca6f6a856022a6ad04caa) |
+| `EmployerSmartAccount::install_payroll_rule` (Rule #2) | `PayrollPolicy` on `XlmSac` (ledger `#6333457`) | [`a1a25838...93c2a2517`](https://stellar.expert/explorer/testnet/tx/a1a258386a5a0b3c493778a963b71b5ac91f26367315472680f387b93c2a2517) |
+| **Delegated `XlmSac::transfer` via `__check_auth` → `PayrollPolicy::enforce`** | `2,400` stroops (ledger `#6333473`, `cached_cycle_spend = 2,400`, `remaining = 7,600`) | [`672bfa8e...dab6c5a7`](https://stellar.expert/explorer/testnet/tx/672bfa8ea1c2eaa1f811f97ffa1af42e1a03d9729be3e127b6060bd9dab6c5a7) |
+| `PayrollToken::confidential_transfer` (Period 1) | `2,400` units · anchors commitment `C0` | [`d1851166...9c811ed5`](https://stellar.expert/explorer/testnet/tx/d185116604b03fa6f5ca0cf04842cf40c9ec2ce5f61de3ae284872cf9c811ed5) |
+| `PayrollToken::confidential_transfer` (Period 2) | `2,400` units · anchors commitment `C1` | [`a7ec8c80...5741559`](https://stellar.expert/explorer/testnet/tx/a7ec8c80480eb9e0dbb01c70bf9d0af2ac077c12d2f04e50112e7507a5741559) |
+| `PayrollToken::confidential_transfer` (Period 3) | `2,600` units · anchors commitment `C2` | [`46177261...d494d44`](https://stellar.expert/explorer/testnet/tx/461772616b4176b5db50aa083a2bad2fbedd2c2db3862d2e61b27f4c8d494d44) |
+| `IncomeVerifier::verify_income_proof` | BN254 UltraHonk `>= 6,000` (ledger `#6332358`, 14,592 B proof) | [`3fae4833...d76b1791`](https://stellar.expert/explorer/testnet/tx/3fae483323a82019366f667ae389bb8c7f2d46629c577d12d91d8e9cd76b1791) |
+
+### Live Adversarial Rejections (Fail-Closed Proof)
+
+| Adversarial Test | On-Chain Contract Call | Observed Testnet Result | Evidence Log |
+| :--- | :--- | :--- | :--- |
+| Inflated income threshold (`8,000 > 7,400`) | `IncomeVerifier::verify_income_proof(..., threshold=8000)` | **`HostError: Error(Contract, #3604)`** (`InvalidProof`) | [`evidence/phase1-testnet-e2e.json`](evidence/phase1-testnet-e2e.json), [`evidence/phase2-qa-check.log`](evidence/phase2-qa-check.log) |
+| Over-cap payroll pre-flight (`50,000 > 10,000`) | `PayrollPolicy::can_execute(contractor, 50000)` | **`false`** (HTTP 200 `status: "failed"`) | [`evidence/phase2-vercel-prod-smoke.log`](evidence/phase2-vercel-prod-smoke.log) |
+| Unlisted attacker recipient | `PayrollPolicy::can_execute(attacker, 100)` | **`false`** (HTTP 200 `status: "failed"`) | [`evidence/phase2-qa-check.log`](evidence/phase2-qa-check.log) |
+| Delegated SmartAccount over-cap & attacker | `XlmSac::transfer` via `EmployerSmartAccount::__check_auth` | **`HostError: Error(Auth, InvalidAction)`** (wraps `#3506` / `#3505`) | [`evidence/phase3-audit-live-tx.json`](evidence/phase3-audit-live-tx.json) |
 
 ---
 
-## 5. Transparent Scope & Security Disclosures (Known Limitations)
+## Codebase Architecture, Testing & Agent Interface
 
-1. **Underlying Asset & Live Blend v2 Pool Choice:** On Stellar Testnet, `TreasuryVault` wraps the **Native XLM SAC** (`CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC`) because it is an active reserve on Blend Capital v2 Testnet Pool `CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF`. `TreasuryVault` and `PayrollToken` accept any plain SEP-41 asset (e.g., USDC SAC on Mainnet) via constructor without code changes.
-   - **Exact 1:1 Unit Scaling:** Native XLM SAC uses 7 decimals (`1 XLM = 10,000,000 stroops`). In Phase 1 E2E, `deposit_float` deposited `5,000,000,000` stroops (`500.0000 XLM`), `deploy_idle_to_yield` supplied `2,000,000,000` stroops (`200.0000 XLM`) to Blend v2, and `fund_payroll_account` moved `10,000` raw stroops (`0.0010 XLM`) into `PayrollToken`. The confidential transfers (`2,400 / 2,400 / 2,600`), `PayrollPolicy::max_cycle_spend` (`10,000`), and `IncomeVerifier` threshold (`6,000`) use those exact raw integer units (1 payroll unit = `$1` USD-equivalent in the demo).
-2. **Pinned Noir / Barretenberg WASM Toolchain:** `IncomeVerifier` uses `ultrahonk_soroban_verifier v0.1.1` (expecting a 1,760-byte Keccak VK and 14,592-byte non-ZK UltraHonk proof). Both [`scripts/zk/build_and_prove.mjs`](scripts/zk/build_and_prove.mjs) and [`web/src/app/api/prove/route.ts`](web/src/app/api/prove/route.ts) pin `@noir-lang/noir_js@1.0.0-beta.9` and `@aztec/bb.js@0.87.0` with `{ keccak: true }` for exact binary compatibility. Note that `ultrahonk_soroban_verifier v0.1.1` verifies the non-ZK UltraHonk flavor (proof soundness holds; zero-knowledge blinding upgrades cleanly once ZK-UltraHonk lands on-chain).
-3. **Zero-Bypass `IncomeVerifier` vs. Testnet `OzVerifier` & Smart Account Execution:**
-   - `IncomeVerifier` (`CBGGU7...STAT5`) executes **full, zero-bypass BN254 UltraHonk verification** on-chain against commitments stored in `PayrollToken`.
-   - `OzVerifier` (`CBD26Q...53MR`, backing `PayrollToken` confidential transfers) was deployed with `allow_unregistered_testnet: true` on Testnet pending OpenZeppelin's off-chain confidential client prover SDK.
-   - Sender and recipient Stellar addresses are public on-chain; only transfer amounts are hidden via Grumpkin Pedersen commitments.
-   - `EmployerSmartAccount` (`CCOWUD...O6N`) executes **live delegated `PayrollPolicy::enforce`** on Stellar Testnet via `__check_auth` (Rule #2 on Native XLM SAC: tx [`672bfa8e...dab6c5a7`](https://stellar.expert/explorer/testnet/tx/672bfa8ea1c2eaa1f811f97ffa1af42e1a03d9729be3e127b6060bd9dab6c5a7), ledger `#6333473`, mutating live `cached_cycle_spend = 2,400` and `remaining_cycle_budget = 7,600`, with live rejections on over-cap `50,000` and unlisted attacker `100`). Phase 1's three `PayrollToken::confidential_transfer` calls were signed directly by the Employer G-account (`GBJRYB...IX6X`).
-
----
-
-## 6. Build & Test Commands
-
-```bash
-# 1. Rust unit & adversarial tests (observed: 8 passed, 0 failed)
-cargo test --workspace
-
-# 2. Next.js zero-config frontend
-cd web
-npm install
-npm run lint
-npm run typecheck
-npm run build
-npm run dev
-
-# 3. Deploy to Vercel
-cd web && vercel --prod
+```text
+.
+├── contracts/
+│   ├── treasury-vault/      # Plain SEP-41 float vault + live Blend Capital v2 yield adapter
+│   ├── payroll-token/       # OZ v0.8.0 confidential token + PayrollHooks::on_transfer receipts
+│   ├── payroll-policy/      # OZ v0.8.0 rolling cycle spend cap & recipient allowlist policy
+│   └── income-verifier/     # Protocol 30 BN254 UltraHonk verifier anchored to PayrollToken
+├── infra/                   # Deployed OZ v0.8.0 support contracts (oz-auditor, oz-verifier, oz-smart-account)
+├── circuits/income_threshold/ # Noir circuit proving sum(amounts[0..3]) >= threshold on Grumpkin
+├── scripts/                 # Live Testnet deploy/E2E scripts (.sh / .ps1) + pinned Noir/bb.js prover
+├── deployments/testnet.json # Committed registry of all 9 live Stellar Testnet contract IDs
+├── evidence/                # Live E2E receipts, Playwright QA logs, Vercel smoke & audit logs
+├── web/                     # Next.js 15.5.31 + TypeScript + Tailwind + shadcn/ui + NumberFlow + Sonner
+├── SKILL.md                 # Machine-readable API spec for read-only verification agents
+├── EVIDENCE.md              # Consolidated receipt index across Phases 1–3
+└── AGENTS.md                # Neutral clone, build, test, and run reference
 ```
+
+### Verification Artifacts
+- **Rust Contract & Adversarial Tests:** `cargo test --workspace` — **8 passed, 0 failed** (2 tests each across `treasury-vault`, `payroll-token`, `payroll-policy`, and `income-verifier`).
+- **Automated Browser QA (`1440x900` & `390x844`):** [`evidence/phase2-qa-check.log`](evidence/phase2-qa-check.log) — 0 console/page errors, 0 stuck loading states, 0 horizontal overflow on desktop and mobile, and live interactive `#3604` verification on `/proof`.
+- **Live Vercel Production Smoke Test:** [`evidence/phase2-vercel-prod-smoke.log`](evidence/phase2-vercel-prod-smoke.log) (`dpl_G14JzGFG8M8PDZVoEXzx3y2ZSkpA`) — HTTP `200` on all 4 routes, live `/api/policy-check` & `/api/attestation`, and serverless `POST /api/prove` generating a 14,592-byte UltraHonk proof verified `ok=true` against live `IncomeVerifier` RPC at ledger `#6333561`.
+
+### Read-Only Agent Interface (`SKILL.md`)
+Automated agents and third-party verifiers can query VeilPay's fail-closed JSON endpoints directly with zero wallet or API keys (full specification in [`SKILL.md`](SKILL.md)):
+- `GET /api/policy-check?recipient=<G...>&amount=<int>` — live `PayrollPolicy::can_execute` check against Stellar Testnet RPC.
+- `GET /api/attestation?recipient=<G...>&threshold=<u64>` — live `IncomeVerifier::get_attestation` + `PayrollToken::get_receipt` commitments.
+
+---
+
+## Scope, Unit Scaling & Security Disclosures
+
+1. **Testnet Asset & 1:1 Unit Scaling:** `TreasuryVault` wraps Testnet **Native XLM SAC** (`CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC`, 7 decimals) for Friendbot reproducibility and because XLM is an active reserve on Blend Capital v2 Testnet Pool `CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF`. `TreasuryVault` and `PayrollToken` are SEP-41 asset-agnostic and accept USDC SAC on Mainnet via constructor without code changes.
+   - `deposit_float` deposited `5,000,000,000` stroops (`500.0000 XLM`), `deploy_idle_to_yield` supplied `2,000,000,000` stroops (`200.0000 XLM`) to Blend v2, and `fund_payroll_account` moved `10,000` raw stroops (`0.0010 XLM`) into `PayrollToken`. The demo confidential transfers (`2,400` / `2,400` / `2,600`), `PayrollPolicy::max_cycle_spend` (`10,000`), and `IncomeVerifier` threshold (`6,000`) operate on those exact raw integer units (1 payroll unit = `$1` USD-equivalent in the demo).
+2. **Verifier Boundary:** `IncomeVerifier` (`CBGGU7...STAT5`) executes **full, zero-bypass BN254 UltraHonk verification** on-chain against the pinned 1,760-byte Keccak VK and commitments read directly from `PayrollToken`. The supporting Testnet `OzVerifier` (`CBD26Q...53MR`) was deployed with `allow_unregistered_testnet: true` pending OpenZeppelin v0.8.0's confidential client prover SDK so real Grumpkin commitments settle end-to-end on Testnet.
+3. **Smart Account Execution Boundary:** Rule #2 delegated `XlmSac::transfer` is verified live on Testnet via `EmployerSmartAccount::__check_auth` → `PayrollPolicy::enforce` ([`672bfa8e...c5a7`](https://stellar.expert/explorer/testnet/tx/672bfa8ea1c2eaa1f811f97ffa1af42e1a03d9729be3e127b6060bd9dab6c5a7), ledger `#6333473`, mutating live `cached_cycle_spend = 2,400` / `remaining_cycle_budget = 7,600`, with live rejections on over-cap `50,000` and unlisted attacker `100`). Phase 1's three `PayrollToken::confidential_transfer` calls were signed directly by the Employer G-account (`GBJRYB...IX6X`).
+4. **Pinned Noir / Barretenberg Toolchain & Privacy Scope:** Both [`scripts/zk/build_and_prove.mjs`](scripts/zk/build_and_prove.mjs) and [`web/src/app/api/prove/route.ts`](web/src/app/api/prove/route.ts) pin `@noir-lang/noir_js@1.0.0-beta.9` and `@aztec/bb.js@0.87.0` (`{ keccak: true }`) to match `ultrahonk_soroban_verifier v0.1.1`, which verifies the non-ZK UltraHonk flavor (proof soundness holds; zero-knowledge blinding upgrades cleanly once ZK-UltraHonk lands on-chain). Sender and recipient Stellar addresses are public on-chain; transfer amounts are hidden via Grumpkin Pedersen commitments.
 
 Licensed under the [MIT License](LICENSE).
