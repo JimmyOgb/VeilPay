@@ -1,6 +1,6 @@
 # VeilPay
 
-**Pay remote teams privately on Stellar while idle payroll earns yield—and let workers prove their income to landlords or lenders in one click without exposing their wallet.**
+**Pay remote teams privately on Stellar while idle payroll earns yield and let workers prove their income to landlords or lenders in one click without exposing their wallet.**
 
 [Live App](https://veilpay-dusky.vercel.app) · [Live Verifier (`/proof`)](https://veilpay-dusky.vercel.app/proof) · [Interactive Console (`/app`)](https://veilpay-dusky.vercel.app/app) · [60-Second Guide (`/tutorial`)](https://veilpay-dusky.vercel.app/tutorial) · [MIT License](./LICENSE)
 
