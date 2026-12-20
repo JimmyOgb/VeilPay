@@ -59,7 +59,7 @@ curl "https://veilpay-dusky.vercel.app/api/attestation?recipient=GDUVERX6GQQBYEO
 
 Three practical blockers keep global teams from running payroll on public blockchains:
 1. **Salary exposure:** Standard transfers broadcast every contractor's exact pay on public block explorers forever.
-2. **Unverifiable income:** Landlords, lenders, and visa desks reject editable PDF paystubs—forcing remote workers to expose their full wallet history instead.
+2. **Unverifiable income:** Landlords, lenders, and visa desks reject editable PDF paystubs forcing remote workers to expose their full wallet history instead.
 3. **Expensive wires or idle cash:** International wires lose 3–7% to bank and FX fees, while parked crypto treasuries sit idle at 0% between paydays.
 
 | Dimension | Plain Public Payroll / Wires | VeilPay on Stellar |
