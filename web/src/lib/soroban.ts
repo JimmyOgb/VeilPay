@@ -25,7 +25,7 @@ function getRpc(): RpcServer {
   return new RpcServer(RPC_URL);
 }
 
-async function simulateReadOnly<T>(
+export async function simulateReadOnly<T>(
   contractId: string,
   method: string,
   args: xdr.ScVal[] = [],
@@ -654,38 +654,4 @@ export async function fetchLiveAdversarialMatrix(
   ]);
 
   return { allowed, overcap, attacker, inflated };
-}
-
-export async function buildPreparedContractTx(params: {
-  sourcePublicKey: string;
-  contractId: string;
-  method: string;
-  args: xdr.ScVal[];
-}): Promise<string> {
-  const server = getRpc();
-  const account = await server.getAccount(params.sourcePublicKey);
-  const contract = new Contract(params.contractId);
-  const tx = new TransactionBuilder(account, {
-    fee: "100000",
-    networkPassphrase: NETWORK_PASSPHRASE,
-  })
-    .addOperation(contract.call(params.method, ...params.args))
-    .setTimeout(60)
-    .build();
-
-  const prepared = await server.prepareTransaction(tx);
-  return prepared.toXDR();
-}
-
-export async function submitSignedXdr(signedXdr: string): Promise<{
-  hash: string;
-  status: string;
-}> {
-  const server = getRpc();
-  const tx = TransactionBuilder.fromXDR(signedXdr, NETWORK_PASSPHRASE);
-  const sent = await server.sendTransaction(tx);
-  if (sent.status === "ERROR") {
-    throw new Error(`Transaction submission failed: ${JSON.stringify(sent.errorResult)}`);
-  }
-  return { hash: sent.hash, status: sent.status };
 }

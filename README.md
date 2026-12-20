@@ -10,7 +10,8 @@
 
 1. **Verify On-Chain & Trigger Guardrails (Zero Wallet):** Open [`/proof`](https://veilpay-dusky.vercel.app/proof), click **Verify On-Chain via Soroban RPC** (live BN254 UltraHonk simulation), then click **Run All 4 Live Checks** to trigger live Testnet rejections (`threshold=8000` → `Error(Contract, #3604)`, `amount=50000` → `false`, `attacker=100` → `false`).
 2. **Generate a Real ZK Proof (Zero Wallet):** Open [`/app`](https://veilpay-dusky.vercel.app/app) in Read-Only Explorer mode, switch to **Contractor Private Inbox**, and click **Generate Real UltraHonk Proof** (`POST /api/prove` running Noir + Barretenberg `0.87.0` live).
-3. **Run Locally (Zero `.env` Required) or Run Contract Tests:**
+3. **Interactive Testnet Write Path (Live Deposit):** Toggle **Interactive Testnet Console** on [`/app`](https://veilpay-dusky.vercel.app/app) to connect Varial (`@stellar/varial-sdk`) or spin up a 1-click in-memory Friendbot sandbox account, execute a real on-chain `TreasuryVault::deposit_float` transaction with a live Stellar Expert receipt, and watch `PayrollPolicy::can_execute` block your unlisted address in real time.
+4. **Run Locally (Zero `.env` Required) or Run Contract Tests:**
    ```bash
    cd web && npm install && npm run dev   # All 9 Testnet IDs & RPC baked in
    cargo test --workspace                 # 15/15 Rust unit & adversarial tests

@@ -4,12 +4,11 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { SsrNumber } from "@/components/SsrNumber";
 import { HonestLimitationsCard } from "@/components/HonestLimitationsCard";
+import { InteractiveConsole } from "@/components/InteractiveConsole";
 import { toast } from "sonner";
-import { Address, nativeToScVal } from "@stellar/stellar-sdk";
 import {
   Building2,
   UserCheck,
-  Wallet,
   Eye,
   RefreshCw,
   ExternalLink,
@@ -19,6 +18,7 @@ import {
   ArrowRight,
   ShieldAlert,
   Play,
+  Terminal,
 } from "lucide-react";
 import {
   DEMO_ATTACKER_ADDRESS,
@@ -36,19 +36,11 @@ import {
   shortAddress,
 } from "@/lib/config";
 import {
-  buildPreparedContractTx,
   fetchLiveSystemSnapshot,
   simulateIncomeProofVerification,
   simulatePolicyCanExecute,
-  submitSignedXdr,
   type LiveSystemSnapshot,
 } from "@/lib/soroban";
-import {
-  connectMetaMaskStellar,
-  connectVarialWallet,
-  signWithConnectedWallet,
-  type WalletSession,
-} from "@/lib/wallets";
 import { StatusBadge } from "@/components/StatusBadge";
 import { CopyButton } from "@/components/CopyButton";
 import { BlendYieldCard } from "@/components/BlendYieldCard";
@@ -92,22 +84,8 @@ export function ConsoleClient({
   const [refreshing, setRefreshing] = useState(false);
   const [rpcError, setRpcError] = useState<string | null>(initialError);
 
-  // Wallet session (defaults to Read-Only Live Testnet Explorer)
-  const [wallet, setWallet] = useState<WalletSession>({
-    kind: "readonly",
-    publicKey: null,
-    label: "Read-Only Live Testnet Explorer",
-  });
-  const [walletError, setWalletError] = useState<string | null>(null);
-  const [txStatus, setTxStatus] = useState<{
-    kind: "idle" | "pending" | "success" | "error";
-    message: string;
-    txHash?: string;
-  }>({ kind: "idle", message: "" });
-
-  // Employer action inputs
-  const [depositXlm, setDepositXlm] = useState("10");
-  const [blendXlm, setBlendXlm] = useState("10");
+  // Explicit Mode Toggle: Mode 1 Read-Only Explorer (default) vs Mode 2 Interactive Testnet Console
+  const [mode, setMode] = useState<"readonly" | "interactive">("readonly");
 
   // Contractor ZK prover state
   const [thresholdInput, setThresholdInput] = useState(
@@ -142,104 +120,6 @@ export function ConsoleClient({
       toast.error("Live RPC read failed (fail-closed)", { description: msg });
     } finally {
       setRefreshing(false);
-    }
-  }
-
-  async function handleConnectVarial() {
-    setWalletError(null);
-    try {
-      const session = await connectVarialWallet();
-      setWallet(session);
-      toast.success(`Connected ${session.label}`, {
-        description: shortAddress(session.publicKey || "", 8, 6),
-      });
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      setWalletError(msg);
-      toast.error("Varial / Freighter unavailable", { description: msg });
-    }
-  }
-
-  async function handleConnectMetaMask() {
-    setWalletError(null);
-    try {
-      const session = await connectMetaMaskStellar();
-      setWallet(session);
-      toast.success(`Connected ${session.label}`, {
-        description: shortAddress(session.publicKey || "", 8, 6),
-      });
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      setWalletError(msg);
-      toast.error("MetaMask Stellar Snap unavailable", { description: msg });
-    }
-  }
-
-  function handleDisconnect() {
-    setWalletError(null);
-    setWallet({
-      kind: "readonly",
-      publicKey: null,
-      label: "Read-Only Live Testnet Explorer",
-    });
-    toast("Switched to Read-Only Live Testnet Explorer");
-  }
-
-  async function executeVaultAction(
-    action: "deposit_float" | "deploy_idle_to_yield"
-  ) {
-    if (wallet.kind === "readonly" || !wallet.publicKey) {
-      const msg =
-        "Read-Only Explorer mode active. Connect Varial (Freighter) or MetaMask (Stellar) with a funded Testnet account to sign live writes, or run the Try-to-Break-It simulations below with zero wallet.";
-      setTxStatus({ kind: "error", message: msg });
-      toast.error("Wallet required for live writes", { description: msg });
-      return;
-    }
-
-    setTxStatus({
-      kind: "pending",
-      message: `Preparing ${action} transaction on Stellar Testnet…`,
-    });
-    try {
-      const xlmVal = Number(action === "deposit_float" ? depositXlm : blendXlm);
-      if (!Number.isFinite(xlmVal) || xlmVal <= 0) {
-        throw new Error("Enter a positive XLM amount.");
-      }
-      const stroops = BigInt(Math.round(xlmVal * STROOPS_PER_XLM));
-      const args =
-        action === "deposit_float"
-          ? [
-              new Address(wallet.publicKey).toScVal(),
-              nativeToScVal(stroops, { type: "i128" }),
-            ]
-          : [nativeToScVal(stroops, { type: "i128" })];
-
-      const unsignedXdr = await buildPreparedContractTx({
-        sourcePublicKey: wallet.publicKey,
-        contractId: TESTNET_CONFIG.contracts.treasury_vault,
-        method: action,
-        args,
-      });
-
-      setTxStatus({
-        kind: "pending",
-        message: `Waiting for ${wallet.label} signature…`,
-      });
-      const signedXdr = await signWithConnectedWallet(wallet, unsignedXdr);
-      const sent = await submitSignedXdr(signedXdr);
-      setTxStatus({
-        kind: "success",
-        message: `Submitted ${action} (${sent.status}). Refreshing live RPC state…`,
-        txHash: sent.hash,
-      });
-      toast.success(`Submitted ${action} on Testnet`, {
-        description: shortAddress(sent.hash, 10, 8),
-      });
-      await refreshChainState();
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      setTxStatus({ kind: "error", message: msg });
-      toast.error(`Transaction failed: ${action}`, { description: msg });
     }
   }
 
@@ -395,37 +275,40 @@ export function ConsoleClient({
 
         <div className="flex flex-col sm:items-end gap-2">
           <div className="flex flex-wrap items-center gap-2">
-            <span
-              className={`inline-flex items-center gap-1.5 rounded-sm border px-2.5 py-1.5 font-mono text-[11px] tnum ${
-                wallet.kind === "readonly"
-                  ? "border-hairline-strong bg-paper-sunk text-ink"
-                  : "border-verified/30 bg-verified-tint text-verified"
-              }`}
+            <div
+              role="tablist"
+              aria-label="Console Mode"
+              className="inline-flex rounded-sm border border-hairline-strong bg-paper-sunk p-0.5"
             >
-              {wallet.kind === "readonly" ? (
-                <Eye className="h-3.5 w-3.5 text-ink-muted" />
-              ) : (
-                <Wallet className="h-3.5 w-3.5" />
-              )}
-              {wallet.kind === "readonly"
-                ? "Read-Only Explorer"
-                : `${wallet.label}: ${shortAddress(wallet.publicKey || "", 5, 4)}`}
-            </span>
-
-            {wallet.kind === "readonly" ? (
-              <>
-                <Button variant="outline" size="sm" onClick={handleConnectVarial}>
-                  Connect Varial
-                </Button>
-                <Button variant="outline" size="sm" onClick={handleConnectMetaMask}>
-                  MetaMask (Stellar)
-                </Button>
-              </>
-            ) : (
-              <Button variant="outline" size="sm" onClick={handleDisconnect}>
-                Switch to Read-Only
-              </Button>
-            )}
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === "readonly"}
+                onClick={() => setMode("readonly")}
+                className={`inline-flex items-center gap-1.5 rounded-sm px-2.5 py-1.5 font-mono text-[11px] transition-colors ${
+                  mode === "readonly"
+                    ? "bg-paper-raised text-ink font-medium shadow-sm"
+                    : "text-ink-muted hover:text-ink"
+                }`}
+              >
+                <Eye className="h-3.5 w-3.5" />
+                Read-Only Explorer
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === "interactive"}
+                onClick={() => setMode("interactive")}
+                className={`inline-flex items-center gap-1.5 rounded-sm px-2.5 py-1.5 font-mono text-[11px] transition-colors ${
+                  mode === "interactive"
+                    ? "bg-paper-raised text-verified font-medium shadow-sm"
+                    : "text-ink-muted hover:text-ink"
+                }`}
+              >
+                <Terminal className="h-3.5 w-3.5" />
+                Interactive Testnet Console
+              </button>
+            </div>
 
             <Button
               variant="outline"
@@ -440,17 +323,16 @@ export function ConsoleClient({
               Refresh Live RPC
             </Button>
           </div>
-
-          {walletError && (
-            <div className="rounded-sm border border-pending/30 bg-pending-tint px-3 py-1.5 text-xs text-pending max-w-md">
-              {walletError}
-            </div>
-          )}
         </div>
       </div>
 
       {/* Prominent Unit-Scaling Banner */}
       <UnitScaleBanner />
+
+      {mode === "interactive" ? (
+        <InteractiveConsole />
+      ) : (
+        <>
 
       {rpcError && (
         <div className="rounded-md border border-rejected/30 bg-rejected-tint p-4 text-xs text-rejected flex items-start gap-2.5">
@@ -582,73 +464,47 @@ export function ConsoleClient({
                 </a>
               </CardHeader>
               <CardContent className="space-y-4">
-                <div className="rounded-sm border border-hairline bg-paper p-3.5 space-y-2">
-                  <label className="text-xs font-medium text-ink">
-                    Deposit Plain Float (XLM)
-                  </label>
-                  <div className="flex gap-2">
-                    <Input
-                      type="number"
-                      min="1"
-                      step="1"
-                      value={depositXlm}
-                      onChange={(e) => setDepositXlm(e.target.value)}
-                    />
-                    <Button
-                      onClick={() => executeVaultAction("deposit_float")}
-                      className="shrink-0"
-                    >
-                      Deposit Float
-                    </Button>
+                <div className="rounded-sm border border-verified/25 bg-verified-tint/40 p-3.5 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-ink">
+                      Open Write Path: <span className="font-mono">deposit_float</span>
+                    </span>
+                    <StatusBadge status="live" detail="any funded Testnet signer" />
                   </div>
-                </div>
-
-                <div className="rounded-sm border border-hairline bg-paper p-3.5 space-y-2">
-                  <label className="text-xs font-medium text-ink">
-                    Deploy Idle Float to Blend v2 Yield (XLM)
-                  </label>
-                  <div className="flex gap-2">
-                    <Input
-                      type="number"
-                      min="1"
-                      step="1"
-                      value={blendXlm}
-                      onChange={(e) => setBlendXlm(e.target.value)}
-                    />
-                    <Button
-                      variant="verified"
-                      onClick={() => executeVaultAction("deploy_idle_to_yield")}
-                      className="shrink-0"
-                    >
-                      Supply Blend v2
-                    </Button>
-                  </div>
-                </div>
-
-                {txStatus.kind !== "idle" && (
-                  <div
-                    className={`rounded-sm border p-3 text-xs ${
-                      txStatus.kind === "success"
-                        ? "border-verified/30 bg-verified-tint text-verified"
-                        : txStatus.kind === "error"
-                          ? "border-pending/30 bg-pending-tint text-pending"
-                          : "border-hairline-strong bg-paper-sunk text-ink"
-                    }`}
+                  <p className="text-xs text-ink-muted leading-relaxed">
+                    Any funded Stellar Testnet address can deposit XLM float into{" "}
+                    <span className="font-mono text-ink">TreasuryVault</span> using Varial or a
+                    1-click ephemeral Friendbot sandbox account—without touching Phase 1–4 demo
+                    keys.
+                  </p>
+                  <Button
+                    size="sm"
+                    onClick={() => setMode("interactive")}
+                    className="w-full sm:w-auto"
                   >
-                    <div>{txStatus.message}</div>
-                    {txStatus.txHash && (
-                      <a
-                        href={explorerTxUrl(txStatus.txHash)}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1 font-mono text-[11px] underline mt-1.5"
-                      >
-                        View tx {shortAddress(txStatus.txHash, 10, 8)}
-                        <ExternalLink className="h-3 w-3" />
-                      </a>
-                    )}
+                    <Terminal className="h-3.5 w-3.5" />
+                    Open Interactive Testnet Console
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+
+                <div className="rounded-sm border border-hairline bg-paper p-3.5 space-y-1.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-medium text-ink">
+                      Yield Routing &amp; Payroll Funding
+                    </span>
+                    <span className="rounded-sm border border-hairline-strong bg-paper-sunk px-2 py-0.5 font-mono text-[10.5px] text-ink-muted">
+                      Admin-scoped on demo vault
+                    </span>
                   </div>
-                )}
+                  <p className="text-xs text-ink-muted leading-relaxed">
+                    <span className="font-mono text-ink">deploy_idle_to_yield</span>,{" "}
+                    <span className="font-mono text-ink">recall_from_yield</span>, and{" "}
+                    <span className="font-mono text-ink">fund_payroll_account</span> enforce{" "}
+                    <span className="font-mono text-ink">admin.require_auth()</span> on the
+                    deployed demo vault (already settled in Phase 1).
+                  </p>
+                </div>
 
                 <div className="provenance">
                   live · TreasuryVault{" "}
@@ -1214,6 +1070,8 @@ export function ConsoleClient({
           </div>
         )}
       </section>
+        </>
+      )}
 
       <HonestLimitationsCard />
     </div>
