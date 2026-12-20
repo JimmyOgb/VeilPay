@@ -6,7 +6,7 @@
 
 **Who It Is For:**
 - **Global employers & startups** who want fast, low-cost Stellar payroll without broadcasting every salary on a public ledger or letting payroll cash sit idle.
-- **Remote contractors & employees** who need a tamper-proof way to prove their income for an apartment lease, loan, or visa—without handing over their full wallet history or easily forged PDF payslips.
+- **Remote contractors & employees** who need a tamper-proof way to prove their income for an apartment lease, loan, or visa without handing over their full wallet history or easily forged PDF payslips.
 
 ---
 
@@ -21,7 +21,7 @@ No account setup or API keys are required. Pick any of the three live paths belo
 
 ### Path 2 — Submit a Real On-Chain Transaction Yourself (Interactive Mode, 30 seconds)
 1. Open [`https://veilpay-dusky.vercel.app/app`](https://veilpay-dusky.vercel.app/app) and switch to **Interactive Testnet Console**.
-2. Connect **Varial Wallet** (Testnet) **OR** click **Create & Fund Ephemeral Testnet Account** (no wallet extension needed—generates a temporary in-browser Testnet account and funds it via Stellar Friendbot in ~3 seconds).
+2. Connect **Varial Wallet** (Testnet) **OR** click **Create & Fund Ephemeral Testnet Account** (no wallet extension needed generates a temporary in-browser Testnet account and funds it via Stellar Friendbot in ~3 seconds).
 3. Enter an amount (e.g. `10 XLM`) and click **Deposit Float On-Chain** to execute a real Stellar Testnet transaction, see your updated on-chain balance (`0.0000 XLM → 10.0000 XLM`), and open your live Stellar Expert transaction receipt.
 4. Check the inline **Live Policy Guardrail Check** to confirm Stellar blocks your new address from triggering employer payroll (`BLOCKED (not on employer allowlist)`).
 
