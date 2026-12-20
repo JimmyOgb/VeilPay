@@ -9,10 +9,12 @@ import {
 } from "@stellar/stellar-sdk";
 import { Server as RpcServer, Api as RpcApi } from "@stellar/stellar-sdk/rpc";
 import {
+  DEMO_ATTACKER_ADDRESS,
   DEMO_CONTRACTOR_ADDRESS,
   DEMO_EMPLOYER_ADDRESS,
   DEMO_PERSONA,
   NETWORK_PASSPHRASE,
+  PHASE1_PROOF_FIXTURE,
   RPC_URL,
   TESTNET_CONFIG,
 } from "./config";
@@ -141,7 +143,25 @@ export interface LiveSystemSnapshot {
   receipts: OnChainReceipt[];
   attestation: OnChainAttestation | null;
   vkLen: number;
+  proofBytesLen: number;
 }
+
+export type AdversarialKey = "allowed" | "overcap" | "attacker" | "inflated";
+
+export interface AdversarialCheckState {
+  status: "idle" | "running" | "done" | "rpc-error";
+  passedExpectation?: boolean;
+  isRejection?: boolean;
+  rawOutput?: string;
+  latestLedger?: number;
+  latencyMs?: number;
+  errorCode?: string;
+}
+
+export type AdversarialMatrixSnapshot = Record<
+  AdversarialKey,
+  AdversarialCheckState
+>;
 
 function bytesToHex(input: unknown): string {
   if (input instanceof Uint8Array) {
@@ -356,6 +376,7 @@ export async function fetchLiveSystemSnapshot(
           }
         : null,
     vkLen: vkLenRes.ok && typeof vkLenRes.value === "number" ? vkLenRes.value : 0,
+    proofBytesLen: Math.floor(PHASE1_PROOF_FIXTURE.proof_hex.trim().length / 2),
   };
 }
 
@@ -445,6 +466,194 @@ export async function simulateIncomeProofVerification(params: {
     latestLedger: res.latestLedger,
     latencyMs: res.latencyMs,
   };
+}
+
+function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error(`${label} timed out after ${ms}ms`));
+    }, ms);
+    promise.then(
+      (val) => {
+        clearTimeout(timer);
+        resolve(val);
+      },
+      (err) => {
+        clearTimeout(timer);
+        reject(err);
+      }
+    );
+  });
+}
+
+export async function fetchLiveAdversarialMatrix(
+  timeoutMs = 12000
+): Promise<AdversarialMatrixSnapshot> {
+  const runAllowed = async (): Promise<AdversarialCheckState> => {
+    try {
+      const res = await withTimeout(
+        simulatePolicyCanExecute(DEMO_CONTRACTOR_ADDRESS, 2400),
+        timeoutMs,
+        "PayrollPolicy::can_execute(2400)"
+      );
+      if (!res.ok) {
+        return {
+          status: "rpc-error",
+          passedExpectation: false,
+          isRejection: false,
+          rawOutput: res.rawOutput,
+          latestLedger: res.latestLedger,
+          latencyMs: res.latencyMs,
+        };
+      }
+      return {
+        status: "done",
+        passedExpectation: res.allowed === true,
+        isRejection: false,
+        rawOutput: res.rawOutput,
+        latestLedger: res.latestLedger,
+        latencyMs: res.latencyMs,
+      };
+    } catch (err) {
+      return {
+        status: "rpc-error",
+        passedExpectation: false,
+        isRejection: false,
+        rawOutput: err instanceof Error ? err.message : String(err),
+      };
+    }
+  };
+
+  const runOvercap = async (): Promise<AdversarialCheckState> => {
+    try {
+      const res = await withTimeout(
+        simulatePolicyCanExecute(DEMO_CONTRACTOR_ADDRESS, 50000),
+        timeoutMs,
+        "PayrollPolicy::can_execute(50000)"
+      );
+      if (!res.ok) {
+        return {
+          status: "rpc-error",
+          passedExpectation: false,
+          isRejection: true,
+          rawOutput: res.rawOutput,
+          latestLedger: res.latestLedger,
+          latencyMs: res.latencyMs,
+        };
+      }
+      return {
+        status: "done",
+        passedExpectation: res.allowed === false,
+        isRejection: true,
+        rawOutput: res.rawOutput,
+        latestLedger: res.latestLedger,
+        latencyMs: res.latencyMs,
+      };
+    } catch (err) {
+      return {
+        status: "rpc-error",
+        passedExpectation: false,
+        isRejection: true,
+        rawOutput: err instanceof Error ? err.message : String(err),
+      };
+    }
+  };
+
+  const runAttacker = async (): Promise<AdversarialCheckState> => {
+    try {
+      const res = await withTimeout(
+        simulatePolicyCanExecute(DEMO_ATTACKER_ADDRESS, 100),
+        timeoutMs,
+        "PayrollPolicy::can_execute(attacker)"
+      );
+      if (!res.ok) {
+        return {
+          status: "rpc-error",
+          passedExpectation: false,
+          isRejection: true,
+          rawOutput: res.rawOutput,
+          latestLedger: res.latestLedger,
+          latencyMs: res.latencyMs,
+        };
+      }
+      return {
+        status: "done",
+        passedExpectation: res.allowed === false,
+        isRejection: true,
+        rawOutput: res.rawOutput,
+        latestLedger: res.latestLedger,
+        latencyMs: res.latencyMs,
+      };
+    } catch (err) {
+      return {
+        status: "rpc-error",
+        passedExpectation: false,
+        isRejection: true,
+        rawOutput: err instanceof Error ? err.message : String(err),
+      };
+    }
+  };
+
+  const runInflated = async (): Promise<AdversarialCheckState> => {
+    try {
+      const res = await withTimeout(
+        simulateIncomeProofVerification({
+          recipient: DEMO_CONTRACTOR_ADDRESS,
+          periodIds: [1, 2, 3],
+          threshold: 8000,
+          proofHex: PHASE1_PROOF_FIXTURE.proof_hex,
+        }),
+        timeoutMs,
+        "IncomeVerifier::verify_income_proof(8000)"
+      );
+      if (!res.ok && res.errorCode === "#3604") {
+        return {
+          status: "done",
+          passedExpectation: true,
+          isRejection: true,
+          rawOutput: res.rawOutput,
+          latestLedger: res.latestLedger,
+          latencyMs: res.latencyMs,
+          errorCode: res.errorCode,
+        };
+      }
+      if (!res.ok && !res.errorCode) {
+        return {
+          status: "rpc-error",
+          passedExpectation: false,
+          isRejection: true,
+          rawOutput: res.rawOutput,
+          latestLedger: res.latestLedger,
+          latencyMs: res.latencyMs,
+        };
+      }
+      return {
+        status: "done",
+        passedExpectation: false,
+        isRejection: true,
+        rawOutput: res.rawOutput,
+        latestLedger: res.latestLedger,
+        latencyMs: res.latencyMs,
+        errorCode: res.errorCode,
+      };
+    } catch (err) {
+      return {
+        status: "rpc-error",
+        passedExpectation: false,
+        isRejection: true,
+        rawOutput: err instanceof Error ? err.message : String(err),
+      };
+    }
+  };
+
+  const [allowed, overcap, attacker, inflated] = await Promise.all([
+    runAllowed(),
+    runOvercap(),
+    runAttacker(),
+    runInflated(),
+  ]);
+
+  return { allowed, overcap, attacker, inflated };
 }
 
 export async function buildPreparedContractTx(params: {

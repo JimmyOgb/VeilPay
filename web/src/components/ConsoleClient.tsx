@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import NumberFlow from "@number-flow/react";
+import { SsrNumber } from "@/components/SsrNumber";
+import { HonestLimitationsCard } from "@/components/HonestLimitationsCard";
 import { toast } from "sonner";
 import { Address, nativeToScVal } from "@stellar/stellar-sdk";
 import {
@@ -485,7 +486,7 @@ export function ConsoleClient({
               <div className="font-mono text-xl font-semibold text-ink tnum">
                 {depositedXlm !== null ? (
                   <>
-                    <NumberFlow
+                    <SsrNumber
                       value={depositedXlm}
                       format={{ minimumFractionDigits: 4, maximumFractionDigits: 4 }}
                     />{" "}
@@ -505,7 +506,7 @@ export function ConsoleClient({
               <div className="font-mono text-xl font-semibold text-verified tnum">
                 {deployedXlm !== null ? (
                   <>
-                    <NumberFlow
+                    <SsrNumber
                       value={deployedXlm}
                       format={{ minimumFractionDigits: 4, maximumFractionDigits: 4 }}
                     />{" "}
@@ -525,7 +526,7 @@ export function ConsoleClient({
               <div className="font-mono text-xl font-semibold text-ink tnum">
                 {idleXlm !== null ? (
                   <>
-                    <NumberFlow
+                    <SsrNumber
                       value={idleXlm}
                       format={{ minimumFractionDigits: 4, maximumFractionDigits: 4 }}
                     />{" "}
@@ -690,12 +691,17 @@ export function ConsoleClient({
                     <div className="font-mono text-lg font-semibold text-ink mt-1 tnum">
                       {snapshot ? (
                         <>
-                          <NumberFlow value={Number(snapshot.policy.maxCycleSpend)} />{" "}
+                          <SsrNumber value={Number(snapshot.policy.maxCycleSpend)} />{" "}
                           <span className="text-xs font-normal text-ink-muted">units</span>
                         </>
                       ) : (
-                        "—"
+                        <span className="text-rejected text-sm">rpc-error</span>
                       )}
+                    </div>
+                    <div className="provenance">
+                      {snapshot
+                        ? `cached ${Number(snapshot.policy.cachedCycleSpend).toLocaleString("en-US")} · remaining ${Number(snapshot.policy.remainingBudget).toLocaleString("en-US")}`
+                        : "unverified"}
                     </div>
                   </div>
                   <div className="rounded-sm border border-hairline bg-paper p-3">
@@ -703,14 +709,14 @@ export function ConsoleClient({
                     <div className="font-mono text-lg font-semibold text-ink mt-1 tnum">
                       {snapshot ? (
                         <>
-                          <NumberFlow value={snapshot.policy.cycleLedgers} />{" "}
+                          <SsrNumber value={snapshot.policy.cycleLedgers} />{" "}
                           <span className="text-xs font-normal text-ink-muted">ledgers</span>
                         </>
                       ) : (
-                        "—"
+                        <span className="text-rejected text-sm">rpc-error</span>
                       )}
                     </div>
-                    <div className="provenance">≈ 24 hours</div>
+                    <div className="provenance">≈ 24h rolling cycle</div>
                   </div>
                 </div>
 
@@ -742,38 +748,47 @@ export function ConsoleClient({
                   )}
                 </div>
 
-                {/* Live Smart Account Enforcement Receipts (Rule #1 + Rule #2) */}
-                <div className="rounded-sm border border-verified/25 bg-verified-tint/45 p-3 text-[11px] text-ink leading-relaxed">
-                  <strong className="text-verified">Live Smart Account Enforcement:</strong>{" "}
-                  <span className="font-mono">EmployerSmartAccount</span> executed live
-                  delegated <span className="font-mono">PayrollPolicy::enforce</span> via{" "}
-                  <span className="font-mono">__check_auth</span> on both{" "}
-                  <span className="font-mono">PayrollToken::confidential_transfer</span> (Rule
-                  #1,{" "}
-                  <a
-                    href={explorerTxUrl(
-                      "a152390874e268cbf09fac7f621e2e74dad54a029c816b3dc0c04411fd507a86"
-                    )}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="font-mono underline hover:text-verified"
-                  >
-                    tx a15239…7a86
-                  </a>
-                  , ledger #6333770) and <span className="font-mono">XlmSac::transfer</span>{" "}
-                  (Rule #2,{" "}
-                  <a
-                    href={explorerTxUrl(
-                      "672bfa8ea1c2eaa1f811f97ffa1af42e1a03d9729be3e127b6060bd9dab6c5a7"
-                    )}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="font-mono underline hover:text-verified"
-                  >
-                    tx 672bfa…c5a7
-                  </a>
-                  , ledger #6333473, <span className="font-mono">cached_cycle_spend = 2,400</span>
-                  ).
+                {/* Primary End-to-End Delegated Smart Account Flow */}
+                <div className="rounded-sm border border-verified/25 bg-verified-tint/45 p-3 space-y-1.5 text-[11px] text-ink leading-relaxed">
+                  <div>
+                    <strong className="text-verified">Primary Delegated Flow:</strong>{" "}
+                    <span className="font-mono">
+                      EmployerSmartAccount::__check_auth → PayrollPolicy::enforce →
+                      PayrollToken::confidential_transfer
+                    </span>{" "}
+                    (Rule #1, Period #4,{" "}
+                    <a
+                      href={explorerTxUrl(
+                        "a152390874e268cbf09fac7f621e2e74dad54a029c816b3dc0c04411fd507a86"
+                      )}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="font-mono underline hover:text-verified"
+                    >
+                      tx a1523908…
+                    </a>
+                    , ledger #6333770).
+                  </div>
+                  <div className="text-ink-muted border-t border-verified/15 pt-1.5">
+                    <strong className="text-ink">Historical &amp; secondary context:</strong>{" "}
+                    Periods 1–3 (<span className="font-mono">2,400 / 2,400 / 2,600</span>,
+                    anchored to the verified <span className="font-mono">≥ 6,000</span>{" "}
+                    attestation) were settled from the employer G-account during Phase 1; Rule
+                    #2 (
+                    <a
+                      href={explorerTxUrl(
+                        "672bfa8ea1c2eaa1f811f97ffa1af42e1a03d9729be3e127b6060bd9dab6c5a7"
+                      )}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="font-mono underline hover:text-ink"
+                    >
+                      tx 672bfa8e…
+                    </a>
+                    , ledger #6333473) additionally demonstrates live{" "}
+                    <span className="font-mono">PayrollPolicy::enforce</span> cycle-spend
+                    mutation on plain <span className="font-mono">XlmSac::transfer</span>.
+                  </div>
                 </div>
               </CardContent>
             </Card>
@@ -787,43 +802,65 @@ export function ConsoleClient({
                   Live Testnet Confidential Payroll History (On-Chain Receipts)
                 </CardTitle>
                 <CardDescription className="mt-1">
-                  Each confidential transfer executes{" "}
-                  <span className="font-mono text-ink">PayrollHooks::on_transfer</span> and
-                  stores an immutable 64-byte Grumpkin Pedersen commitment on-chain.
+                  <strong>
+                    {snapshot ? `${snapshot.employeePeriodCount} receipts (C0–C${Math.max(0, snapshot.employeePeriodCount - 1)})` : "4 receipts (C0–C3)"}
+                  </strong>{" "}
+                  anchored on <span className="font-mono text-ink">PayrollToken</span> via{" "}
+                  <span className="font-mono text-ink">PayrollHooks::on_transfer</span>.{" "}
+                  <strong>Periods 1–3</strong> feed the <span className="font-mono text-ink">N = 3</span>{" "}
+                  ZK Proof of Income circuit (<span className="font-mono text-ink">2,400 + 2,400 + 2,600 ≥ 6,000</span>,{" "}
+                  <a
+                    href={explorerTxUrl(PHASE1_EVIDENCE.transactions.step5_verify_income_zk)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-mono underline hover:text-ink"
+                  >
+                    tx 3fae4833…
+                  </a>
+                  ); <strong>Period #4 (C3)</strong> is the live delegated{" "}
+                  <span className="font-mono text-ink">EmployerSmartAccount</span> Rule #1 transfer.
                 </CardDescription>
               </div>
-              <StatusBadge
-                status="verified"
-                detail={`${snapshot?.employeePeriodCount ?? 3} periods anchored`}
-              />
+              {snapshot ? (
+                <StatusBadge
+                  status="verified"
+                  detail={`${snapshot.employeePeriodCount} receipts anchored (C0–C${Math.max(0, snapshot.employeePeriodCount - 1)})`}
+                />
+              ) : (
+                <StatusBadge status="unverified" detail="rpc-error" />
+              )}
             </CardHeader>
             <CardContent className="space-y-3">
               <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
                 {[
                   {
                     period: 1,
-                    label: "Period #1 (G-Acct)",
+                    label: "Period #1 · ZK Window",
+                    sublabel: "Phase 1 G-Acct · N=3 circuit",
                     tx: PHASE1_EVIDENCE.transactions.step3_payroll_period_1,
                     commitment: snapshot?.receipts[0]?.commitmentHex64,
                     ledger: snapshot?.receipts[0]?.ledgerSequence,
                   },
                   {
                     period: 2,
-                    label: "Period #2 (G-Acct)",
+                    label: "Period #2 · ZK Window",
+                    sublabel: "Phase 1 G-Acct · N=3 circuit",
                     tx: PHASE1_EVIDENCE.transactions.step3_payroll_period_2,
                     commitment: snapshot?.receipts[1]?.commitmentHex64,
                     ledger: snapshot?.receipts[1]?.ledgerSequence,
                   },
                   {
                     period: 3,
-                    label: "Period #3 (G-Acct)",
+                    label: "Period #3 · ZK Window",
+                    sublabel: "Phase 1 G-Acct · N=3 circuit",
                     tx: PHASE1_EVIDENCE.transactions.step3_payroll_period_3,
                     commitment: snapshot?.receipts[2]?.commitmentHex64,
                     ledger: snapshot?.receipts[2]?.ledgerSequence,
                   },
                   {
                     period: 4,
-                    label: "Period #4 (SmartAcct)",
+                    label: "Period #4 · SmartAcct Rule #1",
+                    sublabel: "__check_auth -> enforce -> transfer",
                     tx: "a152390874e268cbf09fac7f621e2e74dad54a029c816b3dc0c04411fd507a86",
                     commitment: snapshot?.receipts[3]?.commitmentHex64,
                     ledger: snapshot?.receipts[3]?.ledgerSequence,
@@ -842,7 +879,9 @@ export function ConsoleClient({
                         Encrypted
                       </span>
                     </div>
-                    <div className="provenance">Ledger #{row.ledger ?? "—"}</div>
+                    <div className="provenance">
+                      {row.sublabel} · Ledger #{row.ledger ?? "—"}
+                    </div>
                     <div className="font-mono text-[10.5px] text-ink-muted break-all rounded-sm border border-hairline bg-paper-raised p-2 tnum">
                       C{row.period - 1}:{" "}
                       {row.commitment ? `${row.commitment.slice(0, 28)}…` : "—"}
@@ -912,17 +951,19 @@ export function ConsoleClient({
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <div>
                     <div className="text-sm font-semibold text-ink">
-                      Anchored Grumpkin Commitments (Periods 1–3 for N=3 Circuit)
+                      3-Period ZK Window (Periods 1–3 of{" "}
+                      {snapshot ? snapshot.employeePeriodCount : 4} Anchored Receipts)
                     </div>
                     <div className="provenance">
                       live · PayrollToken::get_receipt ·{" "}
-                      {snapshot ? `ledger #${snapshot.latestLedger}` : "rpc-error"}
+                      {snapshot ? `ledger #${snapshot.latestLedger}` : "rpc-error"} · Period #4
+                      (C3) is SmartAccount Rule #1
                     </div>
                   </div>
                   <div className="text-right">
                     <div className="eyebrow">Private Cumulative Sum</div>
                     <div className="font-mono text-lg font-semibold text-verified tnum">
-                      $<NumberFlow value={totalPrivateIncome} />{" "}
+                      $<SsrNumber value={totalPrivateIncome} />{" "}
                       <span className="text-xs font-normal text-ink-muted">
                         (local only)
                       </span>
@@ -1070,10 +1111,10 @@ export function ConsoleClient({
                     </div>
                     <div className="grid grid-cols-2 gap-2 font-mono text-[11px] text-ink tnum">
                       <div>
-                        Threshold: ≥ <NumberFlow value={generatedProof.threshold} />
+                        Threshold: ≥ <SsrNumber value={generatedProof.threshold} />
                       </div>
                       <div>
-                        Size: <NumberFlow value={generatedProof.proofBytesLen} /> B
+                        Size: <SsrNumber value={generatedProof.proofBytesLen} /> B
                       </div>
                     </div>
                     <div className="font-mono text-[10px] text-ink-muted bg-paper-raised border border-hairline rounded-sm p-2 break-all tnum">
@@ -1173,6 +1214,8 @@ export function ConsoleClient({
           </div>
         )}
       </section>
+
+      <HonestLimitationsCard />
     </div>
   );
 }

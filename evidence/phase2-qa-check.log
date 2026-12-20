@@ -1,11 +1,11 @@
 ============================================================
-VeilPay Phase 2 Chaos QA & Browser Verification
-Timestamp UTC: 2026-12-19T15:08:50.154Z
+VeilPay Phase 5 Live UI Consistency, SSR & Chaos QA
+Timestamp UTC: 2026-12-20T07:09:11.692Z
 Base URL:      http://127.0.0.1:3000
 ============================================================
 
-[1/3] Live Fail-Closed JSON API Endpoints (Stellar Testnet RPC)
-  [PASS] GET /api/policy-check (contractor, 2400) -> 200 allowed=true status=verified (ledger=6333856)
+[1/4] Live Fail-Closed JSON API Endpoints (Stellar Testnet RPC)
+  [PASS] GET /api/policy-check (contractor, 2400) -> 200 allowed=true status=verified (ledger=6345380)
   [PASS] GET /api/policy-check (contractor, 50000 over-cap) -> 200 allowed=false status=failed
   [PASS] GET /api/policy-check (attacker, 100 unlisted) -> 200 allowed=false status=failed
   [PASS] GET /api/policy-check (malformed address) -> 400 fail-closed
@@ -13,42 +13,43 @@ Base URL:      http://127.0.0.1:3000
   [PASS] GET /api/attestation (threshold=8000) -> 200 status=unverified attestation=null
   [PASS] POST /api/prove (adversarial threshold=8000 > 7400) -> 400 fail-closed circuit rejection
 
-[2/3] SSR HTML Zero-Syncing & Headless Chromium Route Checks (1440x900 & 390x844)
-  [PASS] SSR HTML /: HTTP 200, zero syncing/loading strings, contains live 'Last synced' ledger
-  [PASS] SSR HTML /app: HTTP 200, zero syncing/loading strings, contains live 'Last synced' ledger
-  [PASS] SSR HTML /proof: HTTP 200, zero syncing/loading strings, contains live 'Last synced' ledger
+[2/4] Raw Un-Hydrated SSR HTML Assertions (Zero Blank Numbers, 4-Receipt Consistency, Preloaded Matrix)
+  [PASS] SSR HTML /: HTTP 200, contains 500.0000 XLM, 200.0000 XLM, 4 receipts, 14,592 B, Last synced (bytes=74570)
+  [PASS] SSR HTML /app: HTTP 200, contains '10,000 units', '17,280 ledgers', '4 receipts', 'Honest Limitations', zero bare units/ledgers (bytes=51861)
+  [PASS] SSR HTML /proof: HTTP 200, contains '14,592 B' (zero 'Proof: B'), all 4 preloaded adversarial rows incl. '#3604', and 'Honest Limitations' (bytes=73111)
+  [PASS] SSR HTML /tutorial: HTTP 200, aligned to '4 anchored receipts' and '15/15' tests (bytes=27426)
+
+[3/4] Headless Chromium Route Checks (1440x900 & 390x844)
   [PASS] desktop-1440x900 /: 0 console/page errors (console=0, page=0)
   [PASS] desktop-1440x900 /: zero horizontal overflow (scrollWidth=1440 <= innerWidth=1440)
-  [PASS] desktop-1440x900 /: no stuck loading states (textLen=7203)
-  [PASS] desktop / renders live TreasuryVault (500.0000 XLM), Blend v2 (200.0000 XLM) & Animated Beam (bg=rgb(250, 250, 248))
-  [PASS] desktop / uses VeilPay branding with zero OrbitPay leftovers
+  [PASS] desktop-1440x900 /: no stuck loading states (textLen=7346)
   [PASS] desktop-1440x900 /app: 0 console/page errors (console=0, page=0)
   [PASS] desktop-1440x900 /app: zero horizontal overflow (scrollWidth=1440 <= innerWidth=1440)
-  [PASS] desktop-1440x900 /app: no stuck loading states (textLen=3115)
+  [PASS] desktop-1440x900 /app: no stuck loading states (textLen=4424)
   [PASS] desktop-1440x900 /proof: 0 console/page errors (console=0, page=0)
   [PASS] desktop-1440x900 /proof: zero horizontal overflow (scrollWidth=1440 <= innerWidth=1440)
-  [PASS] desktop-1440x900 /proof: no stuck loading states (textLen=3046)
+  [PASS] desktop-1440x900 /proof: no stuck loading states (textLen=4865)
   [PASS] desktop-1440x900 /tutorial: 0 console/page errors (console=0, page=0)
   [PASS] desktop-1440x900 /tutorial: zero horizontal overflow (scrollWidth=1440 <= innerWidth=1440)
-  [PASS] desktop-1440x900 /tutorial: no stuck loading states (textLen=2961)
+  [PASS] desktop-1440x900 /tutorial: no stuck loading states (textLen=3063)
   [PASS] mobile-390x844 /: 0 console/page errors (console=0, page=0)
   [PASS] mobile-390x844 /: zero horizontal overflow (scrollWidth=390 <= innerWidth=390)
-  [PASS] mobile-390x844 /: no stuck loading states (textLen=7249)
+  [PASS] mobile-390x844 /: no stuck loading states (textLen=7392)
   [PASS] mobile-390x844 /app: 0 console/page errors (console=0, page=0)
   [PASS] mobile-390x844 /app: zero horizontal overflow (scrollWidth=390 <= innerWidth=390)
-  [PASS] mobile-390x844 /app: no stuck loading states (textLen=3107)
+  [PASS] mobile-390x844 /app: no stuck loading states (textLen=4416)
   [PASS] mobile-390x844 /proof: 0 console/page errors (console=0, page=0)
   [PASS] mobile-390x844 /proof: zero horizontal overflow (scrollWidth=390 <= innerWidth=390)
-  [PASS] mobile-390x844 /proof: no stuck loading states (textLen=3038)
+  [PASS] mobile-390x844 /proof: no stuck loading states (textLen=4853)
   [PASS] mobile-390x844 /tutorial: 0 console/page errors (console=0, page=0)
   [PASS] mobile-390x844 /tutorial: zero horizontal overflow (scrollWidth=390 <= innerWidth=390)
-  [PASS] mobile-390x844 /tutorial: no stuck loading states (textLen=2953)
+  [PASS] mobile-390x844 /tutorial: no stuck loading states (textLen=3055)
 
-[3/3] Interactive Live RPC Verification & Try-to-Break-It on /proof
+[4/4] Interactive Live RPC Verification & Re-Run on /proof
+  [PASS] /proof: all 4 adversarial rows pre-populated on first load without clicking
   [PASS] /proof: 'Verify On-Chain via Soroban RPC' returned live VERIFIED ON-CHAIN (BN254 UltraHonk)
-  [PASS] /proof: adversarial threshold=8000 triggered live HostError Error(Contract, #3604)
-  [PASS] /proof: PayrollPolicy::can_execute returned live true (2400) & false (50000 / attacker)
+  [PASS] /proof: 'Run All 4 Live Checks' re-executed all 4 live Testnet RPC checks cleanly
 
 ============================================================
-ALL PHASE 2 QA CHECKS PASSED (0 FAILURES)
+ALL PHASE 5 QA CHECKS PASSED (0 FAILURES)
 ============================================================

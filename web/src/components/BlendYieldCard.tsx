@@ -1,6 +1,6 @@
 "use client";
 
-import NumberFlow from "@number-flow/react";
+import { SsrNumber } from "@/components/SsrNumber";
 import { ExternalLink } from "lucide-react";
 import {
   STROOPS_PER_XLM,
@@ -53,7 +53,7 @@ export function BlendYieldCard({
           <div className="font-mono text-base sm:text-lg font-semibold text-ink tnum">
             {principalXlm !== null ? (
               <>
-                <NumberFlow
+                <SsrNumber
                   value={principalXlm}
                   format={{ minimumFractionDigits: 4, maximumFractionDigits: 4 }}
                 />{" "}
@@ -75,7 +75,7 @@ export function BlendYieldCard({
           <div className="font-mono text-base sm:text-lg font-semibold text-ink tnum">
             {redeemableXlm !== null ? (
               <>
-                <NumberFlow
+                <SsrNumber
                   value={redeemableXlm}
                   format={{ minimumFractionDigits: 7, maximumFractionDigits: 7 }}
                 />{" "}
@@ -98,7 +98,7 @@ export function BlendYieldCard({
             {accruedXlm !== null ? (
               <>
                 +
-                <NumberFlow
+                <SsrNumber
                   value={accruedXlm}
                   format={{ minimumFractionDigits: 7, maximumFractionDigits: 7 }}
                 />{" "}

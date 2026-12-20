@@ -1,0 +1,57 @@
+export function HonestLimitationsCard() {
+  const items = [
+    {
+      title: "Non-ZK UltraHonk flavor & public addresses",
+      body: "Amount confidentiality relies on Grumpkin Pedersen commitments and circuit design; sender and recipient addresses remain public on-chain.",
+    },
+    {
+      title: "Fixed N = 3 proof window",
+      body: "income_threshold.nr proves 3 pay periods (Periods 1–3) out of the 4 anchored on-chain receipts.",
+    },
+    {
+      title: "Testnet asset & Blend v2 yield",
+      body: "Runs on Native XLM SAC (7 decimals) so anyone can reproduce with Friendbot; live Blend v2 accrued yield reflects Testnet borrow utilization.",
+    },
+    {
+      title: "Verifier boundary",
+      body: "IncomeVerifier runs zero-bypass BN254 UltraHonk verification; supporting Testnet oz-verifier sets allow_unregistered_testnet: true pending OpenZeppelin v0.8.0's confidential client prover SDK.",
+    },
+  ];
+
+  return (
+    <section
+      aria-labelledby="honest-limitations-heading"
+      className="rounded-md border border-hairline bg-paper-raised p-5 space-y-3"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-2.5">
+        <div>
+          <div className="eyebrow">Disclosure · Testnet Boundaries</div>
+          <h2
+            id="honest-limitations-heading"
+            className="text-sm font-semibold text-ink mt-0.5"
+          >
+            Honest Limitations &amp; Scope
+          </h2>
+        </div>
+        <span className="provenance">zero-bypass IncomeVerifier · Stellar Testnet</span>
+      </div>
+
+      <ul className="grid sm:grid-cols-2 gap-3 text-xs text-ink-muted leading-relaxed">
+        {items.map((item, idx) => (
+          <li
+            key={item.title}
+            className="rounded-sm border border-hairline bg-paper p-3 space-y-1"
+          >
+            <div className="font-medium text-ink">
+              <span className="font-mono text-[11px] text-ink-faint mr-1.5 tnum">
+                0{idx + 1}
+              </span>
+              {item.title}
+            </div>
+            <p>{item.body}</p>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import NumberFlow from "@number-flow/react";
+import { SsrNumber } from "@/components/SsrNumber";
 import { toast } from "sonner";
 import {
   ArrowRight,
@@ -104,9 +104,9 @@ export function HomeClient({
     },
     {
       num: "03",
-      title: "Confidential paydays anchor immutable Grumpkin commitments",
+      title: "Confidential paydays anchor 4 immutable Grumpkin receipts (C0–C3)",
       summary:
-        "PayrollToken hides every contractor salary on-chain while PayrollHooks::on_transfer writes a 64-byte Pedersen commitment (C0, C1, C2, ...) for each pay period.",
+        "PayrollToken hides every contractor salary on-chain while PayrollHooks::on_transfer writes a 64-byte Pedersen commitment per payday: 4 anchored receipts (C0–C3), with Periods 1–3 feeding the N = 3 ZK income proof and Period #4 (C3) settled via EmployerSmartAccount Rule #1.",
       proofLabel: "Period 3 Receipt Tx",
       tx: PHASE1_EVIDENCE.transactions.step3_payroll_period_3,
       provenance: "evidence/phase1-testnet-e2e.json · step3_payroll_period_3",
@@ -257,7 +257,7 @@ export function HomeClient({
             <div className="font-mono text-lg sm:text-xl font-semibold text-ink tnum">
               {depositedXlm !== null ? (
                 <>
-                  <NumberFlow
+                  <SsrNumber
                     value={depositedXlm}
                     format={{ minimumFractionDigits: 4, maximumFractionDigits: 4 }}
                   />{" "}
@@ -279,7 +279,7 @@ export function HomeClient({
             <div className="font-mono text-lg sm:text-xl font-semibold text-verified tnum">
               {deployedXlm !== null ? (
                 <>
-                  <NumberFlow
+                  <SsrNumber
                     value={deployedXlm}
                     format={{ minimumFractionDigits: 4, maximumFractionDigits: 4 }}
                   />{" "}
@@ -299,20 +299,24 @@ export function HomeClient({
             <div className="font-mono text-lg sm:text-xl font-semibold text-ink tnum">
               {snapshot ? (
                 <>
-                  <NumberFlow value={snapshot.employeePeriodCount} />{" "}
-                  <span className="text-xs font-normal text-ink-muted">receipts</span>
+                  <SsrNumber value={snapshot.employeePeriodCount} />{" "}
+                  <span className="text-xs font-normal text-ink-muted">
+                    receipts (C0–C{Math.max(0, snapshot.employeePeriodCount - 1)})
+                  </span>
                 </>
               ) : (
                 <span className="text-rejected text-sm">unverified</span>
               )}
             </div>
-            <div className="provenance truncate">live · PayrollToken::get_receipt</div>
+            <div className="provenance truncate">
+              live · PayrollToken · 3-period ZK window (1–3)
+            </div>
           </div>
 
           <div className="p-4 flex flex-col justify-between gap-2">
             <div className="eyebrow">UltraHonk Proof</div>
             <div className="font-mono text-lg sm:text-xl font-semibold text-ink tnum">
-              <NumberFlow value={proofBytesLen} />{" "}
+              <SsrNumber value={proofBytesLen} />{" "}
               <span className="text-xs font-normal text-ink-muted">B proof</span>
             </div>
             <div className="provenance truncate">
@@ -325,7 +329,7 @@ export function HomeClient({
           <div className="p-4 flex flex-col justify-between gap-2 col-span-2 sm:col-span-1">
             <div className="eyebrow">Contract Tests</div>
             <div className="font-mono text-lg sm:text-xl font-semibold text-ink tnum">
-              <NumberFlow value={15} />
+              <SsrNumber value={15} />
               <span className="text-ink-muted">/15</span>{" "}
               <span className="text-xs font-normal text-ink-muted">tests</span>
             </div>
