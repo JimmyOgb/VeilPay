@@ -220,6 +220,11 @@ export function HomeClient({
               </Link>
             </Button>
             <Button asChild variant="outline" size="lg">
+              <Link href="/app?mode=interactive">
+                Try live deposit &amp; confidential transfer
+              </Link>
+            </Button>
+            <Button asChild variant="outline" size="lg">
               <Link href="/app">Open console</Link>
             </Button>
             <button
@@ -232,6 +237,10 @@ export function HomeClient({
               <span>Refresh Live RPC</span>
             </button>
           </div>
+          <p className="text-xs text-ink-muted font-mono">
+            Open Live Write Paths: TreasuryVault::deposit_float + Permissionless
+            PayrollToken::confidential_transfer (anchors a new on-chain receipt)
+          </p>
         </div>
 
         {/* Fail-closed RPC alert if Testnet RPC errors */}

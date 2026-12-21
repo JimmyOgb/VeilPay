@@ -1,0 +1,80 @@
+VeilPay Phase 7 — Live Production Confidential Transfer & SSR Discoverability Verification
+Timestamp: 2026-12-21T17:06:16+01:00
+Production URL: https://veilpay-dusky.vercel.app
+Vercel Deployment ID: dpl_8zzeLV9g9C4KJr5cahfjcVSru7dJ
+
+======================================================================
+STEP 1: PRE-FIX LIVE PRODUCTION AUDIT (BEFORE CODE CHANGES)
+======================================================================
+1. Raw SSR HTML Inspection (GET https://veilpay-dusky.vercel.app/app):
+   HTML length: 53335
+   - "Execute Live Confidential Transfer" => False (InteractiveConsole omitted on initial SSR)
+   - "Run Confidential Payday On-Chain" => False
+   - "interactive-console" => False
+   - "Open Write Path:" => True (TreasuryVault card only mentioned deposit_float)
+   - "PayrollToken::confidential_transfer" => True (only inside PayrollPolicy historical/delegated note)
+   - "Interactive Testnet Console" => True
+   - "10,000 units" => True
+   - "17,280 ledgers" => True
+
+2. Live Production End-to-End Playwright Write Test (https://veilpay-dusky.vercel.app/app):
+   - Switched to Interactive Testnet Console
+   - Created & funded ephemeral Testnet signer: GB4CH7WFSINLAHPBTADG5J5A3GCHKKCVUC5GRJGD6Q5VVVOUE34U65GX
+   - Generated & funded ephemeral contractor: GBLSJ2NWXORFC7ESHNPH3BJD56MARATHZUBTMCBNWCBBXYH2STAIJ7NN
+   - Executed PayrollToken::confidential_transfer (2400 payroll units)
+   - RECEIPT ANCHORED ON TESTNET: true
+   - On-chain receipt count: 0 -> 1 (Period #1)
+   - Transaction hash: dda7363ae43a15d3c18a3fe14c675be55f2553896b733d43cad91185636d8d92
+   - Stellar Expert: https://stellar.expert/explorer/testnet/tx/dda7363ae43a15d3c18a3fe14c675be55f2553896b733d43cad91185636d8d92
+   - Anchored 64-byte Grumpkin Pedersen commitment (128 hex chars):
+     1ea9d1c9f34b45d7f405149a1156c1fb6cca6088e371b4b6b5f58a1bbc2f7994178c28d190deb0ffc9702cb47155d8723c0cffafe6e3757f650b08b232ed8582
+   - Console errors: 0
+
+======================================================================
+STEP 2 & 3: POST-FIX BUILD, DEPLOY & LIVE PRODUCTION RE-VERIFICATION
+======================================================================
+1. Local Build Quality Gates (web/):
+   - npx tsc --noEmit => PASS (exit 0)
+   - npm run lint => PASS (No ESLint warnings or errors)
+   - npm run build => PASS (Next.js 15.5.31, exit 0)
+
+2. Vercel Production Deployment:
+   - Deployment: https://veilpay-7qr035j04-jamism123.vercel.app
+   - Production alias: https://veilpay-dusky.vercel.app
+
+3. Raw SSR HTML Inspection (Post-Deploy):
+   GET https://veilpay-dusky.vercel.app/app (len=55958):
+   - "PayrollToken::confidential_transfer" => True
+   - "TreasuryVault::deposit_float" => True
+   - "10,000 units" => True
+   - "17,280 ledgers (≈ 24h)" => True
+   - "Interactive Testnet Console (Live Deposit + Confidential Transfer)" => True
+   - "Try Live On-Chain Writes" => True
+
+   GET https://veilpay-dusky.vercel.app/app?mode=interactive (len=27114):
+   - "PayrollToken::confidential_transfer" => True
+   - "TreasuryVault::deposit_float" => True
+   - "interactive-console" => True
+   - "Create &amp; Fund Ephemeral Testnet Account" => True
+   - "Interactive Testnet Console (Live Deposit + Confidential Transfer)" => True
+
+   GET https://veilpay-dusky.vercel.app/ (len=75787):
+   - "/app?mode=interactive" => True
+   - "PayrollToken::confidential_transfer" => True
+   - "TreasuryVault::deposit_float" => True
+
+4. Live Production Prover Check (POST https://veilpay-dusky.vercel.app/api/prove):
+   - Payload: amounts=[2400,2400,2600], blindings=["11111","22222","33333"], threshold=6000
+   - Result: ok=True threshold=6000 proofBytesLen=14592 durationMs=9103 commitments=3
+
+5. Live Production Playwright Layout & Console Audit (1440x900 & 390x844):
+   - [PASS] desktop / | overflow=0px | consoleErrors=0 | interactiveVisible=false
+   - [PASS] desktop /app | overflow=0px | consoleErrors=0 | interactiveVisible=false
+   - [PASS] desktop /app?mode=interactive | overflow=0px | consoleErrors=0 | interactiveVisible=true
+   - [PASS] desktop /proof | overflow=0px | consoleErrors=0 | interactiveVisible=false
+   - [PASS] desktop /tutorial | overflow=0px | consoleErrors=0 | interactiveVisible=false
+   - [PASS] mobile / | overflow=0px | consoleErrors=0 | interactiveVisible=false
+   - [PASS] mobile /app | overflow=0px | consoleErrors=0 | interactiveVisible=false
+   - [PASS] mobile /app?mode=interactive | overflow=0px | consoleErrors=0 | interactiveVisible=true
+   - [PASS] mobile /proof | overflow=0px | consoleErrors=0 | interactiveVisible=false
+   - [PASS] mobile /tutorial | overflow=0px | consoleErrors=0 | interactiveVisible=false

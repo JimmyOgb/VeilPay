@@ -182,6 +182,12 @@ export default function TutorialPage() {
           </Link>
         </Button>
         <Button asChild variant="outline" size="lg">
+          <Link href="/app?mode=interactive">
+            Try live deposit &amp; confidential transfer
+            <ArrowRight className="h-4 w-4" />
+          </Link>
+        </Button>
+        <Button asChild variant="outline" size="lg">
           <Link href="/app">
             Open console
             <ArrowRight className="h-4 w-4" />

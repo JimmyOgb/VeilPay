@@ -73,9 +73,11 @@ function stroopsToNumber(stroops: string | undefined): number | null {
 export function ConsoleClient({
   initialSnapshot,
   initialError,
+  initialMode = "readonly",
 }: {
   initialSnapshot: LiveSystemSnapshot | null;
   initialError: string | null;
+  initialMode?: "readonly" | "interactive";
 }) {
   const router = useRouter();
   const [snapshot, setSnapshot] = useState<LiveSystemSnapshot | null>(
@@ -85,7 +87,7 @@ export function ConsoleClient({
   const [rpcError, setRpcError] = useState<string | null>(initialError);
 
   // Explicit Mode Toggle: Mode 1 Read-Only Explorer (default) vs Mode 2 Interactive Testnet Console
-  const [mode, setMode] = useState<"readonly" | "interactive">("readonly");
+  const [mode, setMode] = useState<"readonly" | "interactive">(initialMode);
 
   // Contractor ZK prover state
   const [thresholdInput, setThresholdInput] = useState(
@@ -306,7 +308,7 @@ export function ConsoleClient({
                 }`}
               >
                 <Terminal className="h-3.5 w-3.5" />
-                Interactive Testnet Console
+                Interactive Testnet Console (Live Deposit + Confidential Transfer)
               </button>
             </div>
 
@@ -333,6 +335,52 @@ export function ConsoleClient({
         <InteractiveConsole />
       ) : (
         <>
+
+      {/* Compact SSR-Visible "Try Live On-Chain Writes" Strip */}
+      <section
+        aria-label="Try Live On-Chain Writes"
+        className="rounded-md border border-verified/30 bg-paper-raised overflow-hidden"
+      >
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-hairline bg-verified-tint/35 px-4 py-3">
+          <div className="space-y-0.5 min-w-0">
+            <div className="eyebrow text-verified">Try Live On-Chain Writes · Stellar Testnet</div>
+            <p className="text-xs font-medium text-ink">
+              Open Live Write Paths: TreasuryVault::deposit_float + Permissionless
+              PayrollToken::confidential_transfer (anchors a new on-chain receipt)
+            </p>
+          </div>
+          <Button
+            size="sm"
+            onClick={() => setMode("interactive")}
+            className="shrink-0 w-full sm:w-auto"
+          >
+            <Terminal className="h-3.5 w-3.5" />
+            Launch Interactive Mode
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Button>
+        </div>
+        <div className="grid md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-hairline">
+          <div className="px-4 py-3 space-y-1 min-w-0">
+            <div className="font-mono text-xs font-semibold text-ink">
+              1. TreasuryVault::deposit_float
+            </div>
+            <p className="text-xs text-ink-muted leading-relaxed">
+              Deposit Testnet XLM from Varial or a 1-click Friendbot sandbox account directly
+              into the live treasury float vault.
+            </p>
+          </div>
+          <div className="px-4 py-3 space-y-1 min-w-0">
+            <div className="font-mono text-xs font-semibold text-verified">
+              2. PayrollToken::confidential_transfer
+            </div>
+            <p className="text-xs text-ink-muted leading-relaxed">
+              Permissionless 4-step confidential payday (register → deposit + merge →
+              confidential_transfer) that anchors a brand-new 64-byte Grumpkin receipt (0 → 1)
+              on Stellar Testnet.
+            </p>
+          </div>
+        </div>
+      </section>
 
       {rpcError && (
         <div className="rounded-md border border-rejected/30 bg-rejected-tint p-4 text-xs text-rejected flex items-start gap-2.5">
@@ -467,15 +515,20 @@ export function ConsoleClient({
                 <div className="rounded-sm border border-verified/25 bg-verified-tint/40 p-3.5 space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs font-semibold text-ink">
-                      Open Write Path: <span className="font-mono">deposit_float</span>
+                      Open Live Write Paths: TreasuryVault::deposit_float + Permissionless
+                      PayrollToken::confidential_transfer (anchors a new on-chain receipt)
                     </span>
                     <StatusBadge status="live" detail="any funded Testnet signer" />
                   </div>
                   <p className="text-xs text-ink-muted leading-relaxed">
                     Any funded Stellar Testnet address can deposit XLM float into{" "}
-                    <span className="font-mono text-ink">TreasuryVault</span> using Varial or a
-                    1-click ephemeral Friendbot sandbox account—without touching Phase 1–4 demo
-                    keys.
+                    <span className="font-mono text-ink">TreasuryVault</span> or run a
+                    permissionless{" "}
+                    <span className="font-mono text-ink">
+                      PayrollToken::confidential_transfer
+                    </span>{" "}
+                    using Varial or a 1-click ephemeral Friendbot sandbox account—without
+                    touching Phase 1–4 demo keys.
                   </p>
                   <Button
                     size="sm"

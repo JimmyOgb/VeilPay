@@ -419,10 +419,11 @@ export function InteractiveConsole() {
             </h2>
             <p className="text-xs text-ink-muted mt-1 max-w-2xl leading-relaxed">
               Uses your own Testnet signer—never the Phase 1–4 demo employer or contractor keys.
-              Deposit plain XLM float via <span className="font-mono text-ink">deposit_float</span>{" "}
-              and run a full permissionless{" "}
-              <span className="font-mono text-ink">confidential_transfer</span> that anchors a
-              brand-new Grumpkin receipt on-chain.
+              Deposit plain XLM float via{" "}
+              <span className="font-mono text-ink">TreasuryVault::deposit_float</span> and run a
+              full permissionless{" "}
+              <span className="font-mono text-ink">PayrollToken::confidential_transfer</span> that
+              anchors a brand-new 64-byte Grumpkin receipt on-chain.
             </p>
           </div>
           {signer && (
