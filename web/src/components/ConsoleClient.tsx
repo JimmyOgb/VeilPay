@@ -544,12 +544,9 @@ export function ConsoleClient({
                 <div className="grid grid-cols-2 gap-3">
                   <div className="rounded-sm border border-hairline bg-paper p-3">
                     <div className="eyebrow">Max Cycle Spend</div>
-                    <div className="font-mono text-lg font-semibold text-ink mt-1 tnum">
+                    <div className="font-mono text-lg font-semibold text-ink mt-1 tabular-nums">
                       {snapshot ? (
-                        <>
-                          <SsrNumber value={Number(snapshot.policy.maxCycleSpend)} />{" "}
-                          <span className="text-xs font-normal text-ink-muted">units</span>
-                        </>
+                        `${Number(snapshot.policy.maxCycleSpend).toLocaleString("en-US")} units`
                       ) : (
                         <span className="text-rejected text-sm">rpc-error</span>
                       )}
@@ -562,17 +559,14 @@ export function ConsoleClient({
                   </div>
                   <div className="rounded-sm border border-hairline bg-paper p-3">
                     <div className="eyebrow">Rolling Window</div>
-                    <div className="font-mono text-lg font-semibold text-ink mt-1 tnum">
+                    <div className="font-mono text-lg font-semibold text-ink mt-1 tabular-nums">
                       {snapshot ? (
-                        <>
-                          <SsrNumber value={snapshot.policy.cycleLedgers} />{" "}
-                          <span className="text-xs font-normal text-ink-muted">ledgers</span>
-                        </>
+                        `${snapshot.policy.cycleLedgers.toLocaleString("en-US")} ledgers (≈ 24h)`
                       ) : (
                         <span className="text-rejected text-sm">rpc-error</span>
                       )}
                     </div>
-                    <div className="provenance">≈ 24h rolling cycle</div>
+                    <div className="provenance">rolling cycle window</div>
                   </div>
                 </div>
 

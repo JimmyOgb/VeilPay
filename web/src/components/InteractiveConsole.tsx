@@ -5,11 +5,14 @@ import { Keypair } from "@stellar/stellar-sdk";
 import { toast } from "sonner";
 import {
   CheckCircle2,
+  Circle,
   ExternalLink,
   Lock,
   RefreshCw,
+  Send,
   ShieldAlert,
   Sparkles,
+  UserPlus,
   Wallet,
   XCircle,
 } from "lucide-react";
@@ -23,16 +26,23 @@ import {
 } from "@/lib/config";
 import {
   MAX_DEPOSIT_XLM,
+  MAX_PAYDAY_UNITS,
   MIN_DEPOSIT_XLM,
+  MIN_PAYDAY_UNITS,
   accountExists,
+  executeConfidentialPayday,
   executeDepositFloat,
   fetchMyVaultDepositsStroops,
   fetchVaultTotalDepositedStroops,
   fetchXlmBalanceStroops,
   fundWithFriendbot,
+  isValidStellarAddress,
   stroopsToXlmNumber,
+  type ConfidentialPaydayReceipt,
   type DepositReceipt,
   type InteractiveSigner,
+  type PaydayStepId,
+  type PaydayStepStatus,
 } from "@/lib/interactive";
 import { simulatePolicyCanExecute } from "@/lib/soroban";
 import { connectVarial, isVarialInstalled } from "@/lib/wallets";
@@ -57,6 +67,40 @@ interface ReceiptView extends DepositReceipt {
   afterVaultTotal: bigint;
 }
 
+interface PaydayStepRow {
+  id: PaydayStepId;
+  label: string;
+  status: PaydayStepStatus;
+  detail: string;
+}
+
+const INITIAL_PAYDAY_STEPS: PaydayStepRow[] = [
+  {
+    id: "register",
+    label: "1. Register sender & recipient on PayrollToken",
+    status: "pending",
+    detail: "Skips automatically if already registered",
+  },
+  {
+    id: "fund",
+    label: "2. Deposit & merge confidential balance",
+    status: "pending",
+    detail: "PayrollToken::deposit + merge",
+  },
+  {
+    id: "transfer",
+    label: "3. Execute confidential_transfer",
+    status: "pending",
+    detail: "Grumpkin Pedersen C = v·G + r·H → Hooks::on_transfer",
+  },
+  {
+    id: "verify",
+    label: "4. Verify receipt live via Soroban RPC",
+    status: "pending",
+    detail: "get_employee_period_count + get_receipt",
+  },
+];
+
 const XLM4 = { minimumFractionDigits: 4, maximumFractionDigits: 4 };
 
 export function InteractiveConsole() {
@@ -69,10 +113,19 @@ export function InteractiveConsole() {
   const [balances, setBalances] = useState<LiveBalances | null>(null);
   const [balanceError, setBalanceError] = useState<string | null>(null);
 
+  // Card 1: TreasuryVault::deposit_float
   const [amountInput, setAmountInput] = useState("10");
   const [stage, setStage] = useState<string | null>(null);
   const [depositError, setDepositError] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<ReceiptView | null>(null);
+
+  // Card 2: PayrollToken::confidential_transfer
+  const [recipientInput, setRecipientInput] = useState("");
+  const [recipientKeypair, setRecipientKeypair] = useState<Keypair | null>(null);
+  const [paydayAmountInput, setPaydayAmountInput] = useState("2400");
+  const [paydaySteps, setPaydaySteps] = useState<PaydayStepRow[]>(INITIAL_PAYDAY_STEPS);
+  const [paydayError, setPaydayError] = useState<string | null>(null);
+  const [paydayReceipt, setPaydayReceipt] = useState<ConfidentialPaydayReceipt | null>(null);
 
   const [policyCheck, setPolicyCheck] = useState<{
     status: "idle" | "running" | "done" | "rpc-error";
@@ -143,6 +196,9 @@ export function InteractiveConsole() {
     setSigner(next);
     setReceipt(null);
     setDepositError(null);
+    setPaydayReceipt(null);
+    setPaydayError(null);
+    setPaydaySteps(INITIAL_PAYDAY_STEPS);
     const exists = await accountExists(next.address);
     setFunded(exists);
     if (exists) {
@@ -214,6 +270,11 @@ export function InteractiveConsole() {
     setBalanceError(null);
     setReceipt(null);
     setDepositError(null);
+    setRecipientInput("");
+    setRecipientKeypair(null);
+    setPaydayReceipt(null);
+    setPaydayError(null);
+    setPaydaySteps(INITIAL_PAYDAY_STEPS);
     setPolicyCheck({ status: "idle" });
   }
 
@@ -262,6 +323,88 @@ export function InteractiveConsole() {
     }
   }
 
+  async function handleGenerateEphemeralContractor() {
+    setBusy("contractor");
+    setPaydayError(null);
+    try {
+      const kp = Keypair.random();
+      const addr = kp.publicKey();
+      await fundWithFriendbot(addr);
+      setRecipientKeypair(kp);
+      setRecipientInput(addr);
+      setPaydayReceipt(null);
+      setPaydaySteps(INITIAL_PAYDAY_STEPS);
+      toast.success("Ephemeral contractor funded via Friendbot", {
+        description: shortAddress(addr, 8, 6),
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setPaydayError(msg);
+      toast.error("Failed to create ephemeral contractor", { description: msg });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const paydayAmountNum = Number(paydayAmountInput);
+  const paydayAmountValid =
+    Number.isInteger(paydayAmountNum) &&
+    paydayAmountNum >= MIN_PAYDAY_UNITS &&
+    paydayAmountNum <= MAX_PAYDAY_UNITS;
+  const recipientValid = isValidStellarAddress(recipientInput);
+
+  async function handleRunConfidentialPayday() {
+    if (!signer || !funded) return;
+    if (!recipientValid) {
+      const msg = "Enter a valid Testnet G-address or generate an ephemeral contractor address.";
+      setPaydayError(msg);
+      toast.error("Invalid contractor address", { description: msg });
+      return;
+    }
+    if (!paydayAmountValid) {
+      const msg = `Enter an integer between ${MIN_PAYDAY_UNITS} and ${MAX_PAYDAY_UNITS} payroll units.`;
+      setPaydayError(msg);
+      toast.error("Invalid payroll amount", { description: msg });
+      return;
+    }
+
+    setBusy("payday");
+    setPaydayError(null);
+    setPaydayReceipt(null);
+    setPaydaySteps(INITIAL_PAYDAY_STEPS);
+
+    try {
+      const res = await executeConfidentialPayday({
+        sender: signer,
+        recipientAddress: recipientInput.trim(),
+        recipientKeypair,
+        amountUnits: paydayAmountNum,
+        onStep: ({ step, status, detail }) => {
+          setPaydaySteps((prev) =>
+            prev.map((row) => (row.id === step ? { ...row, status, detail } : row))
+          );
+        },
+      });
+      setPaydayReceipt(res);
+      toast.success(`Receipt anchored on Testnet · ledger #${res.transferLedger}`, {
+        description: `Period #${res.newPeriodId} (${res.beforePeriodCount} → ${res.afterPeriodCount}) · ${shortAddress(res.transferTxHash, 8, 6)}`,
+      });
+      // Refresh wallet balance in the background (best-effort)
+      loadBalances(signer.address).catch(() => {});
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setPaydayError(msg);
+      setPaydaySteps((prev) =>
+        prev.map((row) =>
+          row.status === "running" ? { ...row, status: "failed", detail: msg } : row
+        )
+      );
+      toast.error("Confidential transfer failed (fail-closed)", { description: msg });
+    } finally {
+      setBusy(null);
+    }
+  }
+
   return (
     <div className="space-y-6" data-testid="interactive-console">
       {/* Signer selection */}
@@ -270,13 +413,16 @@ export function InteractiveConsole() {
           <div>
             <div className="eyebrow">Interactive Testnet Console · Live Writes</div>
             <h2 className="text-lg font-semibold text-ink mt-0.5">
-              Sign a real <span className="font-mono">TreasuryVault::deposit_float</span> on Stellar
-              Testnet
+              Execute real Testnet transactions on{" "}
+              <span className="font-mono">TreasuryVault</span> &amp;{" "}
+              <span className="font-mono">PayrollToken</span>
             </h2>
             <p className="text-xs text-ink-muted mt-1 max-w-2xl leading-relaxed">
               Uses your own Testnet signer—never the Phase 1–4 demo employer or contractor keys.
-              Any funded address can call <span className="font-mono text-ink">deposit_float</span>{" "}
-              (<span className="font-mono text-ink">from.require_auth()</span>, no admin check).
+              Deposit plain XLM float via <span className="font-mono text-ink">deposit_float</span>{" "}
+              and run a full permissionless{" "}
+              <span className="font-mono text-ink">confidential_transfer</span> that anchors a
+              brand-new Grumpkin receipt on-chain.
             </p>
           </div>
           {signer && (
@@ -352,9 +498,9 @@ export function InteractiveConsole() {
       </div>
 
       {signer && (
-        <div className="grid lg:grid-cols-12 gap-6">
-          {/* Account + deposit */}
-          <div className="lg:col-span-7 rounded-md border border-hairline bg-paper-raised p-5 space-y-4">
+        <>
+          {/* Active Signer + Balances Bar */}
+          <div className="rounded-md border border-hairline bg-paper-raised p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="min-w-0">
                 <div className="eyebrow">
@@ -393,56 +539,99 @@ export function InteractiveConsole() {
             )}
 
             {funded && (
-              <>
-                <div className="grid grid-cols-2 sm:grid-cols-3 border border-hairline rounded-sm bg-paper divide-y sm:divide-y-0 sm:divide-x divide-hairline">
-                  <div className="p-3 space-y-1">
-                    <div className="eyebrow">Wallet Balance</div>
-                    <div className="font-mono text-base font-semibold text-ink tnum" data-testid="wallet-balance">
-                      {balances ? (
-                        <>
-                          <SsrNumber value={stroopsToXlmNumber(balances.walletStroops)} format={XLM4} />{" "}
-                          <span className="text-xs font-normal text-ink-muted">XLM</span>
-                        </>
-                      ) : (
-                        <span className="text-rejected text-sm">{balanceError ? "rpc-error" : "—"}</span>
-                      )}
-                    </div>
-                    <div className="provenance">live · XLM SAC balance()</div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 border border-hairline rounded-sm bg-paper divide-y sm:divide-y-0 sm:divide-x divide-hairline">
+                <div className="p-3 space-y-1">
+                  <div className="eyebrow">Wallet Balance</div>
+                  <div
+                    className="font-mono text-base font-semibold text-ink tnum"
+                    data-testid="wallet-balance"
+                  >
+                    {balances ? (
+                      <>
+                        <SsrNumber value={stroopsToXlmNumber(balances.walletStroops)} format={XLM4} />{" "}
+                        <span className="text-xs font-normal text-ink-muted">XLM</span>
+                      </>
+                    ) : (
+                      <span className="text-rejected text-sm">
+                        {balanceError ? "rpc-error" : "—"}
+                      </span>
+                    )}
                   </div>
-                  <div className="p-3 space-y-1">
-                    <div className="eyebrow text-verified">Your Vault Deposits</div>
-                    <div className="font-mono text-base font-semibold text-verified tnum" data-testid="my-vault-deposits">
-                      {balances ? (
-                        <>
-                          <SsrNumber value={stroopsToXlmNumber(balances.myDepositsStroops)} format={XLM4} />{" "}
-                          <span className="text-xs font-normal text-verified/80">XLM</span>
-                        </>
-                      ) : (
-                        <span className="text-rejected text-sm">{balanceError ? "rpc-error" : "—"}</span>
-                      )}
-                    </div>
-                    <div className="provenance">
-                      {balances
-                        ? `${balances.myDepositEvents} FloatDeposited event(s) · ~3h window`
-                        : "live · FloatDeposited events"}
-                    </div>
+                  <div className="provenance">live · XLM SAC balance()</div>
+                </div>
+                <div className="p-3 space-y-1">
+                  <div className="eyebrow text-verified">Your Vault Deposits</div>
+                  <div
+                    className="font-mono text-base font-semibold text-verified tnum"
+                    data-testid="my-vault-deposits"
+                  >
+                    {balances ? (
+                      <>
+                        <SsrNumber
+                          value={stroopsToXlmNumber(balances.myDepositsStroops)}
+                          format={XLM4}
+                        />{" "}
+                        <span className="text-xs font-normal text-verified/80">XLM</span>
+                      </>
+                    ) : (
+                      <span className="text-rejected text-sm">
+                        {balanceError ? "rpc-error" : "—"}
+                      </span>
+                    )}
                   </div>
-                  <div className="p-3 space-y-1 col-span-2 sm:col-span-1">
-                    <div className="eyebrow">Vault total_deposited</div>
-                    <div className="font-mono text-base font-semibold text-ink tnum">
-                      {balances ? (
-                        <>
-                          <SsrNumber value={stroopsToXlmNumber(balances.vaultTotalStroops)} format={XLM4} />{" "}
-                          <span className="text-xs font-normal text-ink-muted">XLM</span>
-                        </>
-                      ) : (
-                        <span className="text-rejected text-sm">{balanceError ? "rpc-error" : "—"}</span>
-                      )}
-                    </div>
-                    <div className="provenance">
-                      {balances ? `shared vault · ledger #${balances.latestLedger}` : "live · shared vault"}
-                    </div>
+                  <div className="provenance">
+                    {balances
+                      ? `${balances.myDepositEvents} FloatDeposited event(s) · ~3h window`
+                      : "live · FloatDeposited events"}
                   </div>
+                </div>
+                <div className="p-3 space-y-1 col-span-2 sm:col-span-1">
+                  <div className="eyebrow">Vault total_deposited</div>
+                  <div className="font-mono text-base font-semibold text-ink tnum">
+                    {balances ? (
+                      <>
+                        <SsrNumber
+                          value={stroopsToXlmNumber(balances.vaultTotalStroops)}
+                          format={XLM4}
+                        />{" "}
+                        <span className="text-xs font-normal text-ink-muted">XLM</span>
+                      </>
+                    ) : (
+                      <span className="text-rejected text-sm">
+                        {balanceError ? "rpc-error" : "—"}
+                      </span>
+                    )}
+                  </div>
+                  <div className="provenance">
+                    {balances
+                      ? `shared vault · ledger #${balances.latestLedger}`
+                      : "live · shared vault"}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {funded && (
+            <div className="grid lg:grid-cols-2 gap-6 items-start">
+              {/* Card 1: Deposit Float */}
+              <div className="rounded-md border border-hairline bg-paper-raised p-5 space-y-4 min-w-0">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <div className="eyebrow">Live Write 1 · TreasuryVault</div>
+                    <h3 className="text-sm font-semibold text-ink mt-0.5">
+                      1. Deposit Treasury Float (<span className="font-mono">deposit_float</span>)
+                    </h3>
+                  </div>
+                  <a
+                    href={explorerContractUrl(TESTNET_CONFIG.contracts.treasury_vault)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="provenance inline-flex items-center gap-1 hover:text-ink hover:underline"
+                  >
+                    {shortAddress(TESTNET_CONFIG.contracts.treasury_vault, 6, 4)}
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
                 </div>
 
                 <div className="rounded-sm border border-hairline bg-paper p-3.5 space-y-2">
@@ -502,25 +691,360 @@ export function InteractiveConsole() {
                   <span className="font-mono">deposit_float</span> is one-way: deposited Testnet XLM
                   becomes shared treasury float in the demo vault (no per-user withdrawal).
                 </div>
-              </>
-            )}
-          </div>
+              </div>
+
+              {/* Card 2: Execute Live Confidential Transfer */}
+              <div
+                className="rounded-md border border-verified/30 bg-paper-raised p-5 space-y-4 min-w-0"
+                data-testid="confidential-payday-card"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <div className="eyebrow text-verified">Live Write 2 · PayrollToken</div>
+                    <h3 className="text-sm font-semibold text-ink mt-0.5">
+                      2. Execute Live Confidential Transfer (Creates New On-Chain Receipt)
+                    </h3>
+                  </div>
+                  <a
+                    href={explorerContractUrl(TESTNET_CONFIG.contracts.payroll_token)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="provenance inline-flex items-center gap-1 hover:text-ink hover:underline"
+                  >
+                    {shortAddress(TESTNET_CONFIG.contracts.payroll_token, 6, 4)}
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                </div>
+
+                <div className="rounded-sm border border-hairline bg-paper p-3.5 space-y-3">
+                  <div className="space-y-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <label htmlFor="contractor-recipient" className="text-xs font-medium text-ink">
+                        Contractor Recipient (Testnet G-Address)
+                      </label>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={handleGenerateEphemeralContractor}
+                        disabled={busy !== null}
+                        className="font-mono text-[11px]"
+                      >
+                        {busy === "contractor" ? (
+                          <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <UserPlus className="h-3.5 w-3.5" />
+                        )}
+                        Generate Ephemeral Contractor Address
+                      </Button>
+                    </div>
+                    <Input
+                      id="contractor-recipient"
+                      type="text"
+                      placeholder="G... (or click Generate Ephemeral Contractor Address)"
+                      value={recipientInput}
+                      onChange={(e) => {
+                        setRecipientInput(e.target.value);
+                        if (
+                          recipientKeypair &&
+                          e.target.value.trim() !== recipientKeypair.publicKey()
+                        ) {
+                          setRecipientKeypair(null);
+                        }
+                      }}
+                      className="font-mono text-xs"
+                    />
+                    {recipientInput && !recipientValid && (
+                      <div className="text-[11px] text-rejected">
+                        Enter a valid Stellar Testnet G-address (56 chars starting with G).
+                      </div>
+                    )}
+                    {recipientKeypair && recipientInput.trim() === recipientKeypair.publicKey() && (
+                      <div className="provenance text-verified">
+                        In-memory ephemeral contractor funded via Friendbot · auto-registers on
+                        PayrollToken
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label htmlFor="payday-amount" className="text-xs font-medium text-ink">
+                      Amount (raw payroll units, {MIN_PAYDAY_UNITS.toLocaleString("en-US")}–
+                      {MAX_PAYDAY_UNITS.toLocaleString("en-US")})
+                    </label>
+                    <div className="flex flex-col sm:flex-row gap-2">
+                      <Input
+                        id="payday-amount"
+                        type="number"
+                        min={MIN_PAYDAY_UNITS}
+                        max={MAX_PAYDAY_UNITS}
+                        step="100"
+                        value={paydayAmountInput}
+                        onChange={(e) => setPaydayAmountInput(e.target.value)}
+                      />
+                      <Button
+                        type="button"
+                        onClick={handleRunConfidentialPayday}
+                        disabled={busy !== null || !recipientValid || !paydayAmountValid}
+                        className="shrink-0"
+                      >
+                        {busy === "payday" ? (
+                          <RefreshCw className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <Send className="h-4 w-4" />
+                        )}
+                        Run Confidential Payday On-Chain
+                      </Button>
+                    </div>
+                    {!paydayAmountValid && (
+                      <div className="text-[11px] text-rejected">
+                        Amount must be an integer between {MIN_PAYDAY_UNITS} and {MAX_PAYDAY_UNITS}.
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* 4-Step Live Status Rail */}
+                <div
+                  className="rounded-sm border border-hairline bg-paper p-3 space-y-2"
+                  data-testid="payday-status-rail"
+                >
+                  <div className="eyebrow">4-Step On-Chain Execution Rail</div>
+                  <ol className="space-y-2">
+                    {paydaySteps.map((step) => (
+                      <li
+                        key={step.id}
+                        className="flex items-start gap-2 text-xs min-w-0"
+                      >
+                        {step.status === "done" ? (
+                          <CheckCircle2 className="h-4 w-4 text-verified shrink-0 mt-0.5" />
+                        ) : step.status === "running" ? (
+                          <RefreshCw className="h-4 w-4 text-ink animate-spin shrink-0 mt-0.5" />
+                        ) : step.status === "failed" ? (
+                          <XCircle className="h-4 w-4 text-rejected shrink-0 mt-0.5" />
+                        ) : (
+                          <Circle className="h-4 w-4 text-ink-faint shrink-0 mt-0.5" />
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <div
+                            className={`font-medium ${
+                              step.status === "done"
+                                ? "text-verified"
+                                : step.status === "failed"
+                                  ? "text-rejected"
+                                  : "text-ink"
+                            }`}
+                          >
+                            {step.label}
+                          </div>
+                          <div className="font-mono text-[10.5px] text-ink-muted break-all">
+                            {step.detail}
+                          </div>
+                        </div>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+
+                {paydayError && (
+                  <div
+                    className="rounded-sm border border-rejected/30 bg-rejected-tint p-3 space-y-1.5 text-xs text-rejected"
+                    data-testid="payday-error"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 font-semibold">
+                        <XCircle className="h-4 w-4" />
+                        Confidential transfer rejected
+                      </span>
+                      <StatusBadge status="failed" detail="fail-closed" />
+                    </div>
+                    <div className="font-mono text-[11px] break-all">{paydayError}</div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Persistent Live Confidential Receipt Card */}
+          {paydayReceipt && (
+            <div
+              className="rounded-md border border-verified/35 bg-verified-tint/40 p-5 space-y-4"
+              data-testid="confidential-receipt-card"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="inline-flex items-center gap-1.5 text-sm font-semibold text-verified">
+                  <CheckCircle2 className="h-4 w-4" />
+                  Live Confidential Receipt Card
+                </div>
+                <StatusBadge status="verified" detail="RECEIPT ANCHORED ON TESTNET" />
+              </div>
+
+              <div className="grid sm:grid-cols-2 gap-3 text-xs">
+                <div className="rounded-sm border border-hairline bg-paper-raised p-3 space-y-1.5 min-w-0">
+                  <div className="eyebrow">Contractor Recipient &amp; Receipt Count</div>
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <a
+                      href={explorerAccountUrl(paydayReceipt.recipient)}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="font-mono text-[11px] text-ink underline break-all tnum"
+                    >
+                      {paydayReceipt.recipient}
+                    </a>
+                    <CopyButton
+                      value={paydayReceipt.recipient}
+                      toastMessage="Copied contractor address"
+                    />
+                  </div>
+                  <div
+                    className="font-mono text-[12px] text-ink tabular-nums"
+                    data-testid="payday-receipt-count"
+                  >
+                    On-chain receipts:{" "}
+                    <strong className="text-verified">
+                      {paydayReceipt.beforePeriodCount} → {paydayReceipt.afterPeriodCount}
+                    </strong>{" "}
+                    (Period #{paydayReceipt.newPeriodId})
+                  </div>
+                </div>
+
+                <div className="rounded-sm border border-hairline bg-paper-raised p-3 space-y-1.5 min-w-0">
+                  <div className="eyebrow">confidential_transfer Transaction</div>
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <a
+                      href={explorerTxUrl(paydayReceipt.transferTxHash)}
+                      target="_blank"
+                      rel="noreferrer"
+                      data-testid="payday-tx-hash"
+                      className="font-mono text-[11px] text-ink underline break-all tnum"
+                    >
+                      {paydayReceipt.transferTxHash}
+                    </a>
+                    <CopyButton
+                      value={paydayReceipt.transferTxHash}
+                      toastMessage="Copied confidential_transfer tx hash"
+                    />
+                  </div>
+                  <div className="provenance tabular-nums">
+                    ledger #{paydayReceipt.transferLedger} ·{" "}
+                    {paydayReceipt.amountUnits.toLocaleString("en-US")} payroll units
+                  </div>
+                </div>
+              </div>
+
+              <div className="rounded-sm border border-hairline bg-paper-raised p-3 space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="eyebrow">
+                    Anchored Grumpkin Pedersen Commitment (Read Live from PayrollToken)
+                  </span>
+                  <CopyButton
+                    value={paydayReceipt.commitmentHex64}
+                    toastMessage="Copied Grumpkin commitment hex"
+                  />
+                </div>
+                <code
+                  className="block font-mono text-[11px] text-ink break-all tnum"
+                  data-testid="payday-commitment-hex"
+                >
+                  {paydayReceipt.commitmentHex64}
+                </code>
+              </div>
+
+              <div className="text-[11px] text-ink-muted leading-relaxed">
+                Executed directly by your Testnet account on PayrollToken (CBWXBE...LBR) —
+                independent of the admin-scoped demo vault.
+              </div>
+            </div>
+          )}
+
+          {/* Persistent Vault Deposit Receipt Card */}
+          {receipt && (
+            <div
+              className="rounded-md border border-verified/35 bg-verified-tint/40 p-5 space-y-3"
+              data-testid="tx-receipt"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="inline-flex items-center gap-1.5 text-sm font-semibold text-verified">
+                  <CheckCircle2 className="h-4 w-4" />
+                  Live Transaction Receipt
+                </div>
+                <StatusBadge status="verified" detail="CONFIRMED ON TESTNET" />
+              </div>
+              <div className="grid sm:grid-cols-2 gap-3 text-xs">
+                <div className="rounded-sm border border-hairline bg-paper-raised p-3 space-y-1">
+                  <div className="eyebrow">Transaction</div>
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <a
+                      href={explorerTxUrl(receipt.hash)}
+                      target="_blank"
+                      rel="noreferrer"
+                      data-testid="tx-hash"
+                      className="font-mono text-[11px] text-ink underline break-all tnum"
+                    >
+                      {receipt.hash}
+                    </a>
+                    <CopyButton value={receipt.hash} toastMessage="Copied tx hash" />
+                  </div>
+                  <div className="provenance" data-testid="tx-ledger">
+                    ledger #{receipt.ledger} · TreasuryVault::deposit_float ·{" "}
+                    {stroopsToXlmNumber(receipt.amountStroops).toLocaleString("en-US", XLM4)} XLM
+                  </div>
+                </div>
+                <div className="rounded-sm border border-hairline bg-paper-raised p-3 space-y-1.5">
+                  <div className="eyebrow">On-Chain Before → After</div>
+                  <div
+                    className="font-mono text-[12px] text-ink tnum"
+                    data-testid="receipt-my-deposits"
+                  >
+                    Your deposits:{" "}
+                    {stroopsToXlmNumber(receipt.beforeMyDeposits).toLocaleString("en-US", XLM4)}{" "}
+                    XLM →{" "}
+                    <strong className="text-verified">
+                      {stroopsToXlmNumber(receipt.afterMyDeposits).toLocaleString("en-US", XLM4)}{" "}
+                      XLM
+                    </strong>
+                  </div>
+                  <div className="font-mono text-[12px] text-ink-muted tnum">
+                    Vault total:{" "}
+                    {stroopsToXlmNumber(receipt.beforeVaultTotal).toLocaleString("en-US", XLM4)}{" "}
+                    XLM →{" "}
+                    {stroopsToXlmNumber(receipt.afterVaultTotal).toLocaleString("en-US", XLM4)} XLM
+                  </div>
+                </div>
+              </div>
+              <div className="provenance">
+                live · sendTransaction + getTransaction SUCCESS · re-read from
+                soroban-testnet.stellar.org
+              </div>
+            </div>
+          )}
 
           {/* Policy guardrail check */}
-          <div className="lg:col-span-5 rounded-md border border-rejected/25 bg-paper-raised p-5 space-y-3">
-            <div>
-              <div className="eyebrow text-rejected">Live Policy Guardrail Check</div>
-              <h3 className="text-sm font-semibold text-ink mt-0.5">
-                Can the employer pay <em>your</em> address?
-              </h3>
-              <p className="text-xs text-ink-muted mt-1 leading-relaxed">
-                Simulates{" "}
-                <span className="font-mono text-ink">
-                  PayrollPolicy::can_execute(myAddress, 2,400)
-                </span>{" "}
-                against the live employer Smart Account rule. Your address is not on the
-                allowlist, so the policy must refuse.
-              </p>
+          <div className="rounded-md border border-rejected/25 bg-paper-raised p-5 space-y-3">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <div className="eyebrow text-rejected">Live Policy Guardrail Check</div>
+                <h3 className="text-sm font-semibold text-ink mt-0.5">
+                  Can the employer pay <em>your</em> address?
+                </h3>
+                <p className="text-xs text-ink-muted mt-1 leading-relaxed">
+                  Simulates{" "}
+                  <span className="font-mono text-ink">
+                    PayrollPolicy::can_execute(myAddress, 2,400)
+                  </span>{" "}
+                  against the live employer Smart Account rule. Your address is not on the
+                  allowlist, so the policy must refuse.
+                </p>
+              </div>
+              <a
+                href={explorerContractUrl(TESTNET_CONFIG.contracts.payroll_policy)}
+                target="_blank"
+                rel="noreferrer"
+                className="provenance inline-flex items-center gap-1 hover:text-ink hover:underline"
+              >
+                PayrollPolicy {shortAddress(TESTNET_CONFIG.contracts.payroll_policy, 6, 4)}
+                <ExternalLink className="h-3 w-3" />
+              </a>
             </div>
             <div className="flex items-center justify-between gap-2" data-testid="policy-check">
               {policyCheck.status === "done" ? (
@@ -561,71 +1085,8 @@ export function InteractiveConsole() {
                 {policyCheck.latencyMs !== undefined ? ` · ${policyCheck.latencyMs} ms` : ""}
               </div>
             )}
-            <a
-              href={explorerContractUrl(TESTNET_CONFIG.contracts.payroll_policy)}
-              target="_blank"
-              rel="noreferrer"
-              className="provenance inline-flex items-center gap-1 hover:text-ink hover:underline"
-            >
-              PayrollPolicy {shortAddress(TESTNET_CONFIG.contracts.payroll_policy, 6, 4)}
-              <ExternalLink className="h-3 w-3" />
-            </a>
           </div>
-        </div>
-      )}
-
-      {receipt && (
-        <div
-          className="rounded-md border border-verified/35 bg-verified-tint/40 p-5 space-y-3"
-          data-testid="tx-receipt"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="inline-flex items-center gap-1.5 text-sm font-semibold text-verified">
-              <CheckCircle2 className="h-4 w-4" />
-              Live Transaction Receipt
-            </div>
-            <StatusBadge status="verified" detail="CONFIRMED ON TESTNET" />
-          </div>
-          <div className="grid sm:grid-cols-2 gap-3 text-xs">
-            <div className="rounded-sm border border-hairline bg-paper-raised p-3 space-y-1">
-              <div className="eyebrow">Transaction</div>
-              <div className="flex items-center gap-1.5 min-w-0">
-                <a
-                  href={explorerTxUrl(receipt.hash)}
-                  target="_blank"
-                  rel="noreferrer"
-                  data-testid="tx-hash"
-                  className="font-mono text-[11px] text-ink underline break-all tnum"
-                >
-                  {receipt.hash}
-                </a>
-                <CopyButton value={receipt.hash} toastMessage="Copied tx hash" />
-              </div>
-              <div className="provenance" data-testid="tx-ledger">
-                ledger #{receipt.ledger} · TreasuryVault::deposit_float ·{" "}
-                {stroopsToXlmNumber(receipt.amountStroops).toLocaleString("en-US", XLM4)} XLM
-              </div>
-            </div>
-            <div className="rounded-sm border border-hairline bg-paper-raised p-3 space-y-1.5">
-              <div className="eyebrow">On-Chain Before → After</div>
-              <div className="font-mono text-[12px] text-ink tnum" data-testid="receipt-my-deposits">
-                Your deposits:{" "}
-                {stroopsToXlmNumber(receipt.beforeMyDeposits).toLocaleString("en-US", XLM4)} XLM →{" "}
-                <strong className="text-verified">
-                  {stroopsToXlmNumber(receipt.afterMyDeposits).toLocaleString("en-US", XLM4)} XLM
-                </strong>
-              </div>
-              <div className="font-mono text-[12px] text-ink-muted tnum">
-                Vault total:{" "}
-                {stroopsToXlmNumber(receipt.beforeVaultTotal).toLocaleString("en-US", XLM4)} XLM →{" "}
-                {stroopsToXlmNumber(receipt.afterVaultTotal).toLocaleString("en-US", XLM4)} XLM
-              </div>
-            </div>
-          </div>
-          <div className="provenance">
-            live · sendTransaction + getTransaction SUCCESS · re-read from soroban-testnet.stellar.org
-          </div>
-        </div>
+        </>
       )}
     </div>
   );

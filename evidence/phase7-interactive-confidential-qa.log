@@ -1,0 +1,26 @@
+============================================================
+VeilPay Phase 7 Interactive Confidential Transfer QA
+Timestamp UTC: 2026-12-21T15:56:09.017Z
+Base URL:      http://127.0.0.1:3017
+============================================================
+
+[1/3] Raw SSR HTML Check on /app (Un-hydrated Policy Labels)
+  [PASS] SSR HTML /app: HTTP 200, contains inline "10,000 units" and "17,280 ledgers (≈ 24h)" (bytes=52782)
+
+[2/3] Desktop 1440x900 Live Confidential Transfer Flow (Friendbot -> Ephemeral Contractor -> PayrollToken::confidential_transfer)
+  [PASS] desktop-1440x900 /app (Interactive Mode): zero horizontal overflow (1440 <= 1440)
+  [PASS] Ephemeral sender funded via Friendbot: GAVEYBKTPHLOONPN5KGLPXWYOURETFXZJT36O2WUOXJEFAZ2LI4A7K3X
+  [PASS] Ephemeral contractor funded via Friendbot: GDX4UO2HJORZGBAXOT7YGLOP5DQW2HIP62B7CTOUFSYTGV7ENWUWCIK6
+  [PASS] Status badge: RECEIPT ANCHORED ON TESTNET
+  [PASS] On-chain receipt count verified via live RPC: On-chain receipts: 0 → 1 (Period #1)
+  [PASS] Anchored Grumpkin Pedersen commitment (64B): 1dd62408af27313110926bf6a8b8188d534882e16220f730d1ce690d866354001929f95987350886ec3c613a83a9b19f75fbde9ff0e01a972d6ba172df6b4adb
+  [PASS] Live confidential_transfer tx: fc1e881c082d00e4ecf39b142e57538fbe6d94d88abf3b5a6659d0d55f81e4b2 (https://stellar.expert/explorer/testnet/tx/fc1e881c082d00e4ecf39b142e57538fbe6d94d88abf3b5a6659d0d55f81e4b2)
+  [PASS] desktop-1440x900 post-receipt: 0 console/page errors, zero horizontal overflow (1440 <= 1440)
+
+[3/3] Mobile 390x844 Interactive Mode Layout & Console Check
+  [PASS] mobile-390x844 /app (Interactive Mode): 0 console/page errors
+  [PASS] mobile-390x844 /app (Interactive Mode): zero horizontal overflow (scrollWidth=390 <= innerWidth=390)
+
+============================================================
+ALL PHASE 7 INTERACTIVE CONFIDENTIAL QA CHECKS PASSED (0 FAILURES)
+============================================================

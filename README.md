@@ -19,11 +19,12 @@ No account setup or API keys are required. Pick any of the three live paths belo
 2. Click **Verify On-Chain via Soroban RPC** to verify the contractor's income proof (`>= 6,000` across 3 pay periods) live against Stellar Testnet.
 3. Click **Run All 4 Live Checks** ("Try to Break It") to watch Stellar Testnet reject a fake inflated income claim (`8,000` → `Error(Contract, #3604)`), an over-budget payout (`50,000` → `false`), and an unauthorized wallet (`attacker` → `false`).
 
-### Path 2 — Submit a Real On-Chain Transaction Yourself (Interactive Mode, 30 seconds)
+### Path 2 — Submit Real On-Chain Transactions Yourself (Interactive Mode, 45 seconds)
 1. Open [`https://veilpay-dusky.vercel.app/app`](https://veilpay-dusky.vercel.app/app) and switch to **Interactive Testnet Console**.
-2. Connect **Varial Wallet** (Testnet) **OR** click **Create & Fund Ephemeral Testnet Account** (no wallet extension needed generates a temporary in-browser Testnet account and funds it via Stellar Friendbot in ~3 seconds).
-3. Enter an amount (e.g. `10 XLM`) and click **Deposit Float On-Chain** to execute a real Stellar Testnet transaction, see your updated on-chain balance (`0.0000 XLM → 10.0000 XLM`), and open your live Stellar Expert transaction receipt.
-4. Check the inline **Live Policy Guardrail Check** to confirm Stellar blocks your new address from triggering employer payroll (`BLOCKED (not on employer allowlist)`).
+2. Connect **Varial Wallet** (Testnet) **OR** click **Create & Fund Ephemeral Testnet Account** (no wallet extension needed; generates a temporary in-browser Testnet account and funds it via Stellar Friendbot in ~3 seconds).
+3. **Deposit Treasury Float (`TreasuryVault::deposit_float`):** Enter an amount (e.g. `10 XLM`) and click **Deposit Float On-Chain** to execute a real Stellar Testnet transaction, see your updated on-chain balance (`0.0000 XLM → 10.0000 XLM`), and open your live Stellar Expert transaction receipt.
+4. **Execute Live Confidential Transfer (`PayrollToken::confidential_transfer`):** Click **Generate Ephemeral Contractor Address** (or paste any registered Testnet G-address), keep `2400` raw payroll units, and click **Run Confidential Payday On-Chain** to run `register` → `deposit` + `merge` → `confidential_transfer` with a genuine Grumpkin Pedersen commitment (`C = v·G + r·H`), anchoring a brand-new on-chain receipt (`0 → 1`) verified live via Soroban RPC.
+5. Check the inline **Live Policy Guardrail Check** to confirm Stellar blocks your new address from triggering employer payroll (`BLOCKED (not on employer allowlist)`).
 
 ### Path 3 — Generate a Fresh Private Income Proof Live (10 seconds)
 1. On [`/app`](https://veilpay-dusky.vercel.app/app) (**Read-Only Explorer → Contractor Private Inbox** for **Adaeze Okonkwo**), click the **Generate** proof button to run the live serverless prover (`POST /api/prove`, ~6.4s) and verify the fresh 14,592-byte proof against live Testnet RPC.
