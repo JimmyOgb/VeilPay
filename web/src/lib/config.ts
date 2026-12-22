@@ -25,6 +25,12 @@ export const DEMO_CONTRACTOR_ADDRESS =
   "GDUVERX6GQQBYEOKXQK2ZKWX36AJ3FXVRYY35INZIREZUJWGCTLWIA6S";
 export const DEMO_ATTACKER_ADDRESS =
   "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF";
+// Ephemeral wash-test account holding 3 self-transfer receipts on PayrollToken (triggers #3605)
+export const DEMO_WASH_ADDRESS =
+  "GCTYVOQJZYNBLIKWDZO444Y6QAR7R6RIMXMZGCJK3TMEGVULUMMCFIPH";
+// Live IncomeVerifier v2 verification tx for Adaeze Okonkwo (threshold >= 6,000, employer_verified: true)
+export const PHASE9_INCOME_VERIFIER_V2_VERIFY_TX =
+  "6388b66e3ccb91e22bedbcfdad6af6c160e60deb6192dab3ec6706c05bfbc37a";
 
 export const DEMO_PERSONA = {
   contractorName: "Adaeze Okonkwo",

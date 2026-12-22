@@ -2,7 +2,7 @@
 
 use soroban_sdk::{
     contract, contractclient, contracterror, contractevent, contractimpl, contracttype,
-    panic_with_error, Address, Bytes, BytesN, Env, Vec,
+    panic_with_error, Address, Bytes, BytesN, Env, String, Vec,
 };
 use ultrahonk_soroban_verifier::UltraHonkVerifier;
 
@@ -36,26 +36,45 @@ pub enum IncomeVerifierError {
     DuplicatePeriodId = 3602,
     ReceiptNotFound = 3603,
     InvalidProof = 3604,
+    SelfTransferNotAllowed = 3605,
+    MixedEmployersNotAllowed = 3606,
+    UnregisteredEmployer = 3607,
+    Unauthorized = 3608,
 }
 
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct IncomeAttestation {
     pub recipient: Address,
+    pub employer: Address,
+    pub employer_verified: bool,
     pub threshold: u64,
     pub periods: Vec<u32>,
+    pub latest_receipt_ledger: u32,
     pub verified_at_ledger: u32,
 }
 
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum IncomeVerifierStorageKey {
+    /// Admin authorized to register verified employers.
+    Admin,
     /// Pinned immutable UltraHonk verification key for `income_threshold` circuit.
     VerificationKey,
     /// Bound `PayrollToken` contract anchoring all confidential payroll receipts.
     PayrollToken,
+    /// Persistent KYB-verified employer registry entry keyed by employer address.
+    RegisteredEmployer(Address),
     /// Persistent attestation record keyed by `(recipient, threshold)`.
     Attestation(Address, u64),
+}
+
+#[contractevent]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct EmployerRegistered {
+    #[topic]
+    pub employer: Address,
+    pub label: String,
 }
 
 #[contractevent]
@@ -63,35 +82,104 @@ pub enum IncomeVerifierStorageKey {
 pub struct VerifiedIncomeProof {
     #[topic]
     pub recipient: Address,
+    #[topic]
+    pub employer: Address,
     pub threshold: u64,
     pub periods: Vec<u32>,
+    pub latest_receipt_ledger: u32,
 }
 
 #[contract]
 pub struct IncomeVerifier;
 
+impl IncomeVerifier {
+    fn extend_instance_ttl(e: &Env) {
+        e.storage()
+            .instance()
+            .extend_ttl(ATTESTATION_TTL_THRESHOLD, ATTESTATION_EXTEND_AMOUNT);
+    }
+}
+
 #[contractimpl]
 impl IncomeVerifier {
-    /// Initializes the verifier with the pinned UltraHonk VK and the `PayrollToken` contract.
+    /// Initializes `IncomeVerifier v2` with the registry admin, pinned UltraHonk VK,
+    /// and bound `PayrollToken` contract.
     ///
     /// Fails closed if `vk` cannot be parsed by `UltraHonkVerifier::new`.
-    pub fn __constructor(e: Env, vk: Bytes, payroll_token: Address) {
+    pub fn __constructor(e: Env, admin: Address, vk: Bytes, payroll_token: Address) {
         if UltraHonkVerifier::new(&e, &vk).is_err() {
             panic_with_error!(&e, IncomeVerifierError::InvalidVerificationKey);
         }
+        e.storage()
+            .instance()
+            .set(&IncomeVerifierStorageKey::Admin, &admin);
         e.storage()
             .instance()
             .set(&IncomeVerifierStorageKey::VerificationKey, &vk);
         e.storage()
             .instance()
             .set(&IncomeVerifierStorageKey::PayrollToken, &payroll_token);
+        Self::extend_instance_ttl(&e);
+    }
+
+    /// Registers an authorized employer issuer in the on-chain KYB registry.
+    pub fn register_employer(e: Env, admin: Address, employer: Address, label: String) {
+        let stored_admin: Address = e
+            .storage()
+            .instance()
+            .get(&IncomeVerifierStorageKey::Admin)
+            .unwrap();
+        if admin != stored_admin {
+            panic_with_error!(&e, IncomeVerifierError::Unauthorized);
+        }
+        admin.require_auth();
+
+        let key = IncomeVerifierStorageKey::RegisteredEmployer(employer.clone());
+        e.storage().persistent().set(&key, &label);
+        e.storage().persistent().extend_ttl(
+            &key,
+            ATTESTATION_TTL_THRESHOLD,
+            ATTESTATION_EXTEND_AMOUNT,
+        );
+        Self::extend_instance_ttl(&e);
+
+        EmployerRegistered { employer, label }.publish(&e);
+    }
+
+    /// Returns `true` iff `employer` is registered in the verified employer registry.
+    pub fn is_registered_employer(e: Env, employer: Address) -> bool {
+        let key = IncomeVerifierStorageKey::RegisteredEmployer(employer);
+        let exists = e.storage().persistent().has(&key);
+        if exists {
+            e.storage().persistent().extend_ttl(
+                &key,
+                ATTESTATION_TTL_THRESHOLD,
+                ATTESTATION_EXTEND_AMOUNT,
+            );
+        }
+        exists
+    }
+
+    /// Returns the human-readable employer label if `employer` is registered.
+    pub fn get_employer_label(e: Env, employer: Address) -> Option<String> {
+        let key = IncomeVerifierStorageKey::RegisteredEmployer(employer);
+        let label: Option<String> = e.storage().persistent().get(&key);
+        if label.is_some() {
+            e.storage().persistent().extend_ttl(
+                &key,
+                ATTESTATION_TTL_THRESHOLD,
+                ATTESTATION_EXTEND_AMOUNT,
+            );
+        }
+        label
     }
 
     /// Verifies a Noir/UltraHonk Proof of Income across 3 distinct pay periods anchored in
-    /// `PayrollToken`'s immutable on-chain receipt log.
-    ///
-    /// Public inputs are assembled exclusively from on-chain receipts (never caller-supplied
-    /// commitment points), preventing unanchored or forged commitments from ever verifying.
+    /// `PayrollToken`'s immutable on-chain receipt log, enforcing:
+    /// 1. Anti-wash check: `r.employer != recipient` for all 3 receipts.
+    /// 2. Single-issuer check: all 3 receipts share the same `employer`.
+    /// 3. Employer KYB registry check: `is_registered_employer(employer) == true`.
+    /// 4. Zero-bypass Protocol 30 BN254 UltraHonk verification against on-chain commitments.
     pub fn verify_income_proof(
         e: Env,
         recipient: Address,
@@ -127,6 +215,22 @@ impl IncomeVerifier {
             .get_receipt(&recipient, &p2)
             .unwrap_or_else(|| panic_with_error!(&e, IncomeVerifierError::ReceiptNotFound));
 
+        // 1. Anti-wash check: block self-transfer receipts
+        if r0.employer == recipient || r1.employer == recipient || r2.employer == recipient {
+            panic_with_error!(&e, IncomeVerifierError::SelfTransferNotAllowed);
+        }
+
+        // 2. Single-issuer check: all 3 receipts must share the same employer
+        if r0.employer != r1.employer || r0.employer != r2.employer {
+            panic_with_error!(&e, IncomeVerifierError::MixedEmployersNotAllowed);
+        }
+
+        // 3. Registered employer check: issuer must be in the KYB employer registry
+        let employer = r0.employer.clone();
+        if !Self::is_registered_employer(e.clone(), employer.clone()) {
+            panic_with_error!(&e, IncomeVerifierError::UnregisteredEmployer);
+        }
+
         // Assemble public inputs in exact Noir circuit order:
         // commitments_x[0..3] || commitments_y[0..3] || threshold (32-byte BE each = 224 bytes)
         let c0 = r0.commitment_point.to_array();
@@ -157,10 +261,18 @@ impl IncomeVerifier {
             panic_with_error!(&e, IncomeVerifierError::InvalidProof);
         }
 
+        let latest_receipt_ledger = r0
+            .ledger_sequence
+            .max(r1.ledger_sequence)
+            .max(r2.ledger_sequence);
+
         let attestation = IncomeAttestation {
             recipient: recipient.clone(),
+            employer: employer.clone(),
+            employer_verified: true,
             threshold,
             periods: period_ids.clone(),
+            latest_receipt_ledger,
             verified_at_ledger: e.ledger().sequence(),
         };
         let att_key = IncomeVerifierStorageKey::Attestation(recipient.clone(), threshold);
@@ -170,11 +282,14 @@ impl IncomeVerifier {
             ATTESTATION_TTL_THRESHOLD,
             ATTESTATION_EXTEND_AMOUNT,
         );
+        Self::extend_instance_ttl(&e);
 
         VerifiedIncomeProof {
             recipient,
+            employer,
             threshold,
             periods: period_ids,
+            latest_receipt_ledger,
         }
         .publish(&e);
 
@@ -187,7 +302,23 @@ impl IncomeVerifier {
         threshold: u64,
     ) -> Option<IncomeAttestation> {
         let key = IncomeVerifierStorageKey::Attestation(recipient, threshold);
-        e.storage().persistent().get(&key)
+        let att: Option<IncomeAttestation> = e.storage().persistent().get(&key);
+        if att.is_some() {
+            e.storage().persistent().extend_ttl(
+                &key,
+                ATTESTATION_TTL_THRESHOLD,
+                ATTESTATION_EXTEND_AMOUNT,
+            );
+            Self::extend_instance_ttl(&e);
+        }
+        att
+    }
+
+    pub fn admin(e: Env) -> Address {
+        e.storage()
+            .instance()
+            .get(&IncomeVerifierStorageKey::Admin)
+            .unwrap()
     }
 
     pub fn payroll_token(e: Env) -> Address {

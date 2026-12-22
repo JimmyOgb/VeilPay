@@ -1,0 +1,83 @@
+{
+  "phase": "phase9b-income-verifier-v2",
+  "recorded_at_utc": "2026-12-22T15:47:00Z",
+  "network": "testnet",
+  "rpc_url": "https://soroban-testnet.stellar.org",
+  "income_verifier_v2": {
+    "contract_id": "CA5JCBBV5V2FQ2LMUWXARH7BB5BAVAC7AERFHQ3KSRQFKC2XGMBGOKKB",
+    "previous_v1_contract_id": "CBGGU7TZBYAEE6BLBWJGKU7GMNMJDNZOCCGKPQBOH7DU5A4V4FNSTAT5",
+    "wasm_hash": "4c4f4ae15e3681e3d3c2146c4b8cd3079ed150e04cb12134486926c8e5ad990c",
+    "wasm_size_bytes": 28620,
+    "admin": "GBJRYBM6AV7CQCCWJTU5T3ZUYDUS5ZSQTPLUHMD5M3BM45ENR7C3IX6X",
+    "bound_payroll_token": "CBWXBEQTH3ZJXVU3F4NVZJKUJKSKYUDNMQ2OIE23KLCJ4ZCXVHPA3LBR",
+    "vk_bytes_len": 1760
+  },
+  "transactions": {
+    "deploy_income_verifier_v2": "f50bd51695ed392513d806ee303a3e08efbb40ba1d43a9085ac6cd97c17acfba",
+    "register_employer_g_account": "a50d9e9941562ff2adae00857397933cfbf834fa1b4e48b604b38d3955283cf5",
+    "register_employer_smart_account": "7be64f4ff0de7683d7c807a71e73f89aa9f816166779faeb157a8e76f10fb78f",
+    "verify_income_proof_adaeze_6000": "6388b66e3ccb91e22bedbcfdad6af6c160e60deb6192dab3ec6706c05bfbc37a",
+    "extend_instance_ttl_518400": "15b77fda77cb322717011d9cda5a98a1dfff9d849aa4cb997e899294c57377fe",
+    "extend_wasm_code_ttl_518400": "d561c3910c923cffb4050831d73dd366d1360abf13801539b8f10b1785ed31fc"
+  },
+  "registered_employers": [
+    {
+      "address": "GBJRYBM6AV7CQCCWJTU5T3ZUYDUS5ZSQTPLUHMD5M3BM45ENR7C3IX6X",
+      "role": "Demo Employer G-Account (Periods 1-3)",
+      "label": "Meridian Labs Global"
+    },
+    {
+      "address": "CCOWUDXJVLNLCGEBDJVKTFH44XJ62SP5LOHOH36LJDY67TNK4QTU7O6N",
+      "role": "EmployerSmartAccount (Rule #1 Period 4)",
+      "label": "Meridian Labs Global"
+    }
+  ],
+  "live_attestation_readback": {
+    "recipient": "GDUVERX6GQQBYEOKXQK2ZKWX36AJ3FXVRYY35INZIREZUJWGCTLWIA6S",
+    "employer": "GBJRYBM6AV7CQCCWJTU5T3ZUYDUS5ZSQTPLUHMD5M3BM45ENR7C3IX6X",
+    "employer_verified": true,
+    "employer_label": "Meridian Labs Global",
+    "threshold": 6000,
+    "periods": [1, 2, 3],
+    "latest_receipt_ledger": 6332355,
+    "verified_at_ledger": 6386100
+  },
+  "ttl_verification": {
+    "checked_at_ledger": 6386112,
+    "contract_instance": {
+      "live_until_ledger_seq": 6904505,
+      "remaining_ledgers": 518393,
+      "remaining_days": 30.0
+    },
+    "contract_code": {
+      "wasm_hash": "4c4f4ae15e3681e3d3c2146c4b8cd3079ed150e04cb12134486926c8e5ad990c",
+      "live_until_ledger_seq": 6904508,
+      "remaining_ledgers": 518396,
+      "remaining_days": 30.0
+    }
+  },
+  "live_adversarial_wash_check": {
+    "wash_account": "GCTYVOQJZYNBLIKWDZO444Y6QAR7R6RIMXMZGCJK3TMEGVULUMMCFIPH",
+    "register_tx": "0f8334635e4eea553dc744835a890aef6f2388501c6af0cf006eda42718ae688",
+    "deposit_tx": "484875ab615a56011cfa5ef02fb47761a93b62cc678dc784fc412686e56e874c",
+    "merge_tx": "0f2ff9cf2c72e1d530f10e1ec682a8dc4d8668b462446d4ce3d70855dde0af85",
+    "self_transfer_txs": [
+      {
+        "period": 1,
+        "hash": "0cdbdbba6f8436d6151c9b012dd0deb7dd640ff5419830b4c73f2645bfd37525",
+        "ledger": 6386146
+      },
+      {
+        "period": 2,
+        "hash": "55600808da1de1827a1e0cad0f39a79e4474cf46ce1431340ff94db713cd0239",
+        "ledger": 6386148
+      },
+      {
+        "period": 3,
+        "hash": "764139e0a6b197a66a67c4a78ffe173f8442ba71f632baa3c0ff0380489752f4",
+        "ledger": 6386150
+      }
+    ],
+    "simulation_result": "HostError: Error(Contract, #3605)"
+  }
+}

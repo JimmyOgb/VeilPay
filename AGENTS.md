@@ -6,13 +6,13 @@ This repository contains **VeilPay**. All 9 deployed Stellar Testnet contract ID
 - `contracts/treasury-vault/` — Plain SEP-41 treasury float vault + live Blend Capital v2 yield adapter (`deposit_float` open to any funded Testnet signer; yield/payroll funding admin-scoped).
 - `contracts/payroll-token/` — OpenZeppelin `stellar-confidential` v0.8.0 token with immutable receipt hooks (`PayrollHooks::on_transfer`).
 - `contracts/payroll-policy/` — OpenZeppelin `stellar-accounts` v0.8.0 policy enforcing rolling cycle spend caps & recipient allowlists.
-- `contracts/income-verifier/` — On-chain BN254 UltraHonk verifier (`ultrahonk_soroban_verifier v0.1.1`) anchored to `PayrollToken` receipts.
+- `contracts/income-verifier/` — On-chain BN254 UltraHonk verifier v2 (`ultrahonk_soroban_verifier v0.1.1`) anchored to `PayrollToken` receipts with KYB employer registry, anti-wash rejection (`#3605`), and latest receipt recency.
 - `infra/` — Deployed OpenZeppelin v0.8.0 support contracts (`oz-auditor`, `oz-verifier`, `oz-smart-account`).
 - `circuits/income_threshold/` — Noir circuit proving `sum(amounts[0..3]) >= threshold` against Grumpkin Pedersen commitments.
 - `scripts/zk/` — Pinned `@noir-lang/noir_js@1.0.0-beta.9` + `@aztec/bb.js@0.87.0` (`{ keccak: true }`) prover & XDR encoder.
 - `scripts/run-e2e-testnet.ps1` / `.sh` — Live Stellar Testnet deployment + 5-step E2E harness.
-- `deployments/testnet.json` & `evidence/` — Live deployed contract IDs, Testnet tx receipts (`phase1`–`phase6`), and QA logs.
-- `web/` — Next.js 15 (`next@15.5.31`) + TypeScript + Tailwind frontend (`/`, `/app`, `/proof`, `/tutorial`, `/api/prove`, `/api/policy-check`, `/api/attestation`), SSR-safe numeric display (`SsrNumber`), and Interactive Testnet Console (`InteractiveConsole`, `web/src/lib/interactive.ts`, `@stellar/varial-sdk`).
+- `deployments/testnet.json` & `evidence/` — Live deployed contract IDs, Testnet tx receipts (`phase1`–`phase9`), and QA logs.
+- `web/` — Next.js 15 (`next@15.5.31`) + TypeScript + Tailwind frontend (`/`, `/app`, `/proof`, `/tutorial`, `/api/prove`, `/api/policy-check`, `/api/attestation`), browser WASM Web Worker prover (`web/src/workers/prover.worker.ts`), SSR-safe numeric display (`SsrNumber`), and Interactive Testnet Console (`InteractiveConsole`, `web/src/lib/interactive.ts`, `@stellar/varial-sdk`).
 - `SKILL.md` — API specification for calling VeilPay's live JSON verification endpoints.
 
 ## 2. Build, Test & Run Commands
@@ -32,7 +32,7 @@ npm run build
 npm run dev
 ```
 
-### Run Rust Unit & Adversarial Tests (23 tests)
+### Run Rust Unit & Adversarial Tests (27 tests)
 ```bash
 cargo test --workspace
 ```
@@ -54,8 +54,8 @@ stellar contract build
 Live deployment: **https://veilpay-dusky.vercel.app** (or `http://localhost:3000` locally):
 - `GET /` — Plain-language overview, live Stellar Testnet telemetry (`4` anchored receipts `C0–C3`, live Blend v2 yield), and 9-contract registry.
 - `GET /tutorial` — 60-second walkthrough with copyable `curl` and CLI verification commands.
-- `GET /app` — Mode toggle between **Read-Only Explorer** (live vault, Blend v2 yield, `PayrollPolicy`, `4` receipts, Contractor Private Inbox with real Noir UltraHonk proof generation) and **Interactive Testnet Console** (`@stellar/varial-sdk` or 1-click in-memory Friendbot account for live `TreasuryVault::deposit_float` writes + live `PayrollPolicy::can_execute` check).
-- `GET /proof` — Zero-wallet live `simulateTransaction` verification against `IncomeVerifier` (`CBGGU7TZBYAEE6BLBWJGKU7GMNMJDNZOCCGKPQBOH7DU5A4V4FNSTAT5`) and 4 pre-populated SSR adversarial guardrail checks.
-- `POST /api/prove` — Executes pinned `@noir-lang/noir_js@1.0.0-beta.9` + `@aztec/bb.js@0.87.0` (`{ keccak: true }`) with `/tmp/.bb-crs` and `maxDuration = 60`.
+- `GET /app` — Mode toggle between **Read-Only Explorer** (live vault, Blend v2 yield, `PayrollPolicy`, `4` receipts, Contractor Private Inbox with client-side browser WASM Noir UltraHonk proof generation + `POST /api/prove` fallback) and **Interactive Testnet Console** (`@stellar/varial-sdk` or 1-click in-memory Friendbot account for live `TreasuryVault::deposit_float` writes, permissionless `PayrollToken::confidential_transfer`, and live `PayrollPolicy::can_execute` check).
+- `GET /proof` — Zero-wallet live `simulateTransaction` verification against `IncomeVerifier v2` (`CA5JCBBV5V2FQ2LMUWXARH7BB5BAVAC7AERFHQ3KSRQFKC2XGMBGOKKB`) with employer KYB provenance, receipt recency, and 5 pre-populated SSR adversarial guardrail checks.
+- `POST /api/prove` — Serverless fallback prover executing pinned `@noir-lang/noir_js@1.0.0-beta.9` + `@aztec/bb.js@0.87.0` (`{ keccak: true }`) with `/tmp/.bb-crs` and `maxDuration = 60`.
 - `GET /api/policy-check?recipient=<G...>&amount=<int>` — Fail-closed live Testnet RPC check against `PayrollPolicy::can_execute`.
 - `GET /api/attestation?recipient=<G...>&threshold=<u64>` — Fail-closed live Testnet RPC read of `IncomeVerifier::get_attestation` + `PayrollToken::get_receipt`.

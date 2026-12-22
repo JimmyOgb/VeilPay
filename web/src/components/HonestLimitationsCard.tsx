@@ -9,12 +9,12 @@ export function HonestLimitationsCard() {
       body: "income_threshold.nr proves 3 pay periods (Periods 1–3) out of the 4 anchored on-chain receipts.",
     },
     {
-      title: "Testnet asset & Blend v2 yield",
-      body: "Runs on Native XLM SAC (7 decimals) so anyone can reproduce with Friendbot; live Blend v2 accrued yield reflects Testnet borrow utilization.",
+      title: "Testnet asset, Blend v2 yield & treasury exits",
+      body: "Runs on Native XLM SAC (7 decimals) so anyone can reproduce with Friendbot; live Blend v2 accrued yield reflects Testnet borrow utilization. Admin withdraw_float/withdraw_yield exits are scoped for Mainnet v2.",
     },
     {
       title: "Verifier boundary",
-      body: "IncomeVerifier runs zero-bypass BN254 UltraHonk verification; supporting Testnet oz-verifier sets allow_unregistered_testnet: true pending OpenZeppelin v0.8.0's confidential client prover SDK.",
+      body: "IncomeVerifier v2 runs zero-bypass BN254 UltraHonk verification with on-chain employer KYB registry, anti-wash checks, and receipt recency; supporting Testnet oz-verifier sets allow_unregistered_testnet: true pending OpenZeppelin v0.8.0's confidential client prover SDK.",
     },
   ];
 

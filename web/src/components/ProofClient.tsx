@@ -15,7 +15,8 @@ import {
   DEMO_ATTACKER_ADDRESS,
   DEMO_CONTRACTOR_ADDRESS,
   DEMO_PERSONA,
-  PHASE1_EVIDENCE,
+  DEMO_WASH_ADDRESS,
+  PHASE9_INCOME_VERIFIER_V2_VERIFY_TX,
   PHASE1_PROOF_FIXTURE,
   TESTNET_CONFIG,
   explorerContractUrl,
@@ -46,6 +47,7 @@ const DEFAULT_ADV_STATE: AdversarialMatrixSnapshot = {
   overcap: { status: "rpc-error", rawOutput: "Initial SSR RPC check unavailable" },
   attacker: { status: "rpc-error", rawOutput: "Initial SSR RPC check unavailable" },
   inflated: { status: "rpc-error", rawOutput: "Initial SSR RPC check unavailable" },
+  wash: { status: "rpc-error", rawOutput: "Initial SSR RPC check unavailable" },
 };
 
 export function ProofClient({
@@ -283,13 +285,53 @@ export function ProofClient({
       return;
     }
 
+    if (key === "inflated") {
+      const res = await simulateIncomeProofVerification({
+        recipient: DEMO_CONTRACTOR_ADDRESS,
+        periodIds: [1, 2, 3],
+        threshold: 8000,
+        proofHex: PHASE1_PROOF_FIXTURE.proof_hex,
+      });
+      const passed = !res.ok && res.errorCode === "#3604";
+      const next: AdversarialCheckState =
+        !res.ok && !res.errorCode
+          ? {
+              status: "rpc-error",
+              passedExpectation: false,
+              isRejection: true,
+              rawOutput: res.rawOutput,
+              latestLedger: res.latestLedger,
+              latencyMs: res.latencyMs,
+            }
+          : {
+              status: "done",
+              passedExpectation: passed,
+              isRejection: true,
+              rawOutput: res.rawOutput,
+              latestLedger: res.latestLedger,
+              latencyMs: res.latencyMs,
+              errorCode: res.errorCode,
+            };
+      setAdvResults((prev) => ({ ...prev, inflated: next }));
+      if (!silent) {
+        if (passed) {
+          toast.error("Blocked on-chain: Error(Contract, #3604)", {
+            description: `InvalidProof rejected at ledger #${res.latestLedger ?? "?"} (${res.latencyMs} ms)`,
+          });
+        } else {
+          toast.error("RPC check failed (fail-closed)", { description: res.rawOutput });
+        }
+      }
+      return;
+    }
+
     const res = await simulateIncomeProofVerification({
-      recipient: DEMO_CONTRACTOR_ADDRESS,
+      recipient: DEMO_WASH_ADDRESS,
       periodIds: [1, 2, 3],
-      threshold: 8000,
+      threshold: 6000,
       proofHex: PHASE1_PROOF_FIXTURE.proof_hex,
     });
-    const passed = !res.ok && res.errorCode === "#3604";
+    const passed = !res.ok && (res.errorCode === "#3605" || res.errorCode === "#3607");
     const next: AdversarialCheckState =
       !res.ok && !res.errorCode
         ? {
@@ -309,11 +351,11 @@ export function ProofClient({
             latencyMs: res.latencyMs,
             errorCode: res.errorCode,
           };
-    setAdvResults((prev) => ({ ...prev, inflated: next }));
+    setAdvResults((prev) => ({ ...prev, wash: next }));
     if (!silent) {
       if (passed) {
-        toast.error("Blocked on-chain: Error(Contract, #3604)", {
-          description: `InvalidProof rejected at ledger #${res.latestLedger ?? "?"} (${res.latencyMs} ms)`,
+        toast.error(`Blocked on-chain: Error(Contract, ${res.errorCode})`, {
+          description: `Self-transfer wash receipt rejected at ledger #${res.latestLedger ?? "?"} (${res.latencyMs} ms)`,
         });
       } else {
         toast.error("RPC check failed (fail-closed)", { description: res.rawOutput });
@@ -327,9 +369,11 @@ export function ProofClient({
       runAdversarialCheck("overcap", true),
       runAdversarialCheck("attacker", true),
       runAdversarialCheck("inflated", true),
+      runAdversarialCheck("wash", true),
     ]);
-    toast.success("All 4 live adversarial checks completed", {
-      description: "2400 -> true · 50000 -> false · attacker -> false · 8000 -> #3604",
+    toast.success("All 5 live adversarial checks completed", {
+      description:
+        "2400 -> true · 50000 -> false · attacker -> false · 8000 -> #3604 · wash -> #3605",
     });
   }
 
@@ -372,6 +416,14 @@ export function ProofClient({
       call: "IncomeVerifier::verify_income_proof(threshold = 8,000)",
       expected: "REJECTED · Error(Contract, #3604)",
       passLabel: "REJECTED · Error(Contract, #3604)",
+    },
+    {
+      key: "wash" as const,
+      idx: "05",
+      title: "Wash / unregistered employer self-transfer receipt",
+      call: `IncomeVerifier::verify_income_proof(${shortAddress(DEMO_WASH_ADDRESS, 6, 4)}, [1,2,3], 6,000)`,
+      expected: "REJECTED · Error(Contract, #3605 SelfTransferNotAllowed)",
+      passLabel: "REJECTED · Error(Contract, #3605)",
     },
   ];
 
@@ -459,6 +511,29 @@ export function ProofClient({
                 ? `${DEMO_PERSONA.contractorName} (${shortAddress(snapshot.attestation.recipient, 6, 6)}) verified ≥ ${Number(snapshot.attestation.threshold).toLocaleString()} units across periods [${snapshot.attestation.periods.join(", ")}]`
                 : "No attestation found for default threshold."}
           </div>
+          {snapshot?.attestation && (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-1 font-mono text-[11px] text-ink tnum">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="text-ink-muted">Verified Employer:</span>
+                <strong className="text-verified">
+                  {snapshot.attestation.employerLabel || DEMO_PERSONA.employerName}
+                </strong>
+                <span className="text-ink-muted">
+                  ({shortAddress(snapshot.attestation.employer, 6, 4)})
+                </span>
+                {snapshot.attestation.employerVerified ? (
+                  <StatusBadge status="verified" detail="KYB registered" />
+                ) : (
+                  <StatusBadge status="unverified" detail="unregistered" />
+                )}
+              </span>
+              <span className="text-hairline-strong">·</span>
+              <span>
+                <span className="text-ink-muted">Latest Receipt Ledger:</span>{" "}
+                <strong>#{snapshot.attestation.latestReceiptLedger}</strong>
+              </span>
+            </div>
+          )}
           <div className="provenance">
             {snapshot?.attestation
               ? `live · soroban-testnet.stellar.org · VK ${snapshot.vkLen} B · ${
@@ -521,11 +596,11 @@ export function ProofClient({
           </Button>
           <Button asChild variant="outline" size="sm">
             <a
-              href={explorerTxUrl(PHASE1_EVIDENCE.transactions.step5_verify_income_zk)}
+              href={explorerTxUrl(PHASE9_INCOME_VERIFIER_V2_VERIFY_TX)}
               target="_blank"
               rel="noreferrer"
             >
-              Phase 1 ZK Verify Tx
+              IncomeVerifier v2 Verify Tx
               <ExternalLink className="h-3.5 w-3.5" />
             </a>
           </Button>
@@ -540,7 +615,7 @@ export function ProofClient({
               Live Cryptographic Verification &amp; Adversarial Matrix
             </div>
             <div className="text-sm font-semibold text-ink mt-0.5">
-              BN254 UltraHonk Simulation + 4 Live Guardrail Audits
+              BN254 UltraHonk Simulation + 5 Live Guardrail Audits
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-3 font-mono text-[11px] text-ink-muted tabular-nums tnum">
@@ -708,12 +783,12 @@ export function ProofClient({
                 prove <span className="font-mono text-ink">2,400 + 2,400 + 2,600 ≥ 6,000</span>{" "}
                 (tx{" "}
                 <a
-                  href={explorerTxUrl(PHASE1_EVIDENCE.transactions.step5_verify_income_zk)}
+                  href={explorerTxUrl(PHASE9_INCOME_VERIFIER_V2_VERIFY_TX)}
                   target="_blank"
                   rel="noreferrer"
                   className="font-mono underline hover:text-ink"
                 >
-                  3fae4833…
+                  6388b66e…
                 </a>
                 ).
               </p>
@@ -781,7 +856,7 @@ export function ProofClient({
                 Try to Break It · Live Adversarial Audit Ledger
               </div>
               <h2 className="text-base font-semibold text-ink mt-0.5">
-                4 Live Testnet RPC Rejections &amp; Guardrail Checks
+                5 Live Testnet RPC Rejections &amp; Guardrail Checks
               </h2>
             </div>
             <Button
@@ -791,7 +866,7 @@ export function ProofClient({
               className="shrink-0"
             >
               <Play className="h-3.5 w-3.5" />
-              Run All 4 Live Checks
+              Run All 5 Live Checks
             </Button>
           </div>
 

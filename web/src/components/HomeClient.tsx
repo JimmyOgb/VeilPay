@@ -13,6 +13,7 @@ import {
 import {
   PHASE1_EVIDENCE,
   PHASE1_PROOF_FIXTURE,
+  PHASE9_INCOME_VERIFIER_V2_VERIFY_TX,
   STROOPS_PER_XLM,
   TESTNET_CONFIG,
   explorerContractUrl,
@@ -113,12 +114,12 @@ export function HomeClient({
     },
     {
       num: "04",
-      title: "Zero-wallet BN254 UltraHonk income verification",
+      title: "Zero-wallet BN254 UltraHonk income verification with KYB issuer check",
       summary:
-        "Landlords, banks, and visa desks verify a 14,592-byte Noir UltraHonk proof against on-chain commitments via Protocol 30 BN254 pairings—without learning exact salaries.",
-      proofLabel: "On-Chain Verify Tx",
-      tx: PHASE1_EVIDENCE.transactions.step5_verify_income_zk,
-      provenance: "evidence/phase1-testnet-e2e.json · step5_verify_income_zk",
+        "Contractors prove locally in browser WASM (zero server witness exposure), and landlords or lenders verify the 14,592-byte Noir UltraHonk proof on IncomeVerifier v2—enforcing BN254 pairings, KYB-registered employer provenance, anti-wash rejection, and receipt recency.",
+      proofLabel: "IncomeVerifier v2 Tx",
+      tx: PHASE9_INCOME_VERIFIER_V2_VERIFY_TX,
+      provenance: "evidence/phase9-income-verifier-v2.json · verify_income_proof",
     },
   ];
 
@@ -175,10 +176,10 @@ export function HomeClient({
     },
     {
       primitive: "Protocol 30 BN254 + Noir UltraHonk Verifier",
-      role: "Lets remote workers prove their 3-period income meets a landlord or lender minimum without revealing exact paychecks.",
+      role: "Lets remote workers prove their 3-period income locally in browser WASM and verify it on-chain against KYB-registered employer receipts without revealing exact paychecks.",
       ifRemoved:
         "Workers are stuck with forgeable PDF paystubs—or forced to expose their full private salary history.",
-      contract: "IncomeVerifier",
+      contract: "IncomeVerifier v2",
       id: TESTNET_CONFIG.contracts.income_verifier,
     },
   ];
@@ -357,8 +358,8 @@ export function HomeClient({
           <div className="p-4 flex flex-col justify-between gap-2 col-span-2 sm:col-span-1">
             <div className="eyebrow">Contract Tests</div>
             <div className="font-mono text-lg sm:text-xl font-semibold text-ink tabular-nums tnum">
-              <span className="tabular-nums tnum">23</span>
-              <span className="text-ink-muted">/23</span>{" "}
+              <span className="tabular-nums tnum">27</span>
+              <span className="text-ink-muted">/27</span>{" "}
               <span className="text-xs font-normal text-ink-muted">tests</span>
             </div>
             <div className="provenance truncate">cargo test --workspace</div>

@@ -15,7 +15,7 @@ Use VeilPay's fail-closed JSON endpoints to verify whether a contractor payout s
 - **Network:** Stellar Testnet (`https://soroban-testnet.stellar.org`)
 - **PayrollPolicy:** `CBPPPF5H74TPYH67562DYMHWFMNYIE7PDWT2X74VGOORCC3CXQV2F2SF`
 - **EmployerSmartAccount:** `CCOWUDXJVLNLCGEBDJVKTFH44XJ62SP5LOHOH36LJDY67TNK4QTU7O6N` (Rule ID `1`)
-- **IncomeVerifier:** `CBGGU7TZBYAEE6BLBWJGKU7GMNMJDNZOCCGKPQBOH7DU5A4V4FNSTAT5`
+- **IncomeVerifier v2:** `CA5JCBBV5V2FQ2LMUWXARH7BB5BAVAC7AERFHQ3KSRQFKC2XGMBGOKKB`
 - **PayrollToken:** `CBWXBEQTH3ZJXVU3F4NVZJKUJKSKYUDNMQ2OIE23KLCJ4ZCXVHPA3LBR`
 - **Demo Contractor:** `GDUVERX6GQQBYEOKXQK2ZKWX36AJ3FXVRYY35INZIREZUJWGCTLWIA6S`
 
@@ -39,7 +39,7 @@ curl -s "https://veilpay-dusky.vercel.app/api/policy-check?recipient=GAAAAAAAAAA
 Reads `IncomeVerifier::get_attestation(recipient, threshold)` and the anchored `PayrollToken` Grumpkin commitments live from Stellar Testnet RPC.
 
 ```bash
-# Verified attestation (returns status: "verified", verified_at_ledger, anchored_commitments[])
+# Verified attestation (returns status: "verified", employer, employer_verified, employer_label, latest_receipt_ledger, verified_at_ledger, anchored_commitments[])
 curl -s "https://veilpay-dusky.vercel.app/api/attestation?recipient=GDUVERX6GQQBYEOKXQK2ZKWX36AJ3FXVRYY35INZIREZUJWGCTLWIA6S&threshold=6000"
 
 # Unverified threshold (returns status: "unverified", attestation: null)

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   DEMO_CONTRACTOR_ADDRESS,
   DEMO_PERSONA,
-  PHASE1_EVIDENCE,
+  PHASE9_INCOME_VERIFIER_V2_VERIFY_TX,
   RPC_URL,
   VEILPAY_CONTRACTS,
   explorerContractUrl,
@@ -77,15 +77,22 @@ export async function GET(req: NextRequest) {
       attestation: att
         ? {
             recipient: att.recipient,
+            employer: att.employer,
+            employer_verified: att.employerVerified,
+            employer_label: att.employerLabel,
             threshold: Number(att.threshold),
             periods: att.periods,
+            latest_receipt_ledger: att.latestReceiptLedger,
             verified_at_ledger: att.verifiedAtLedger,
+            verify_tx_url:
+              recipient === DEMO_CONTRACTOR_ADDRESS &&
+              thresholdNum === DEMO_PERSONA.defaultThreshold
+                ? explorerTxUrl(PHASE9_INCOME_VERIFIER_V2_VERIFY_TX)
+                : null,
             phase1_tx_url:
               recipient === DEMO_CONTRACTOR_ADDRESS &&
               thresholdNum === DEMO_PERSONA.defaultThreshold
-                ? explorerTxUrl(
-                    PHASE1_EVIDENCE.transactions.step5_verify_income_zk
-                  )
+                ? explorerTxUrl(PHASE9_INCOME_VERIFIER_V2_VERIFY_TX)
                 : null,
           }
         : null,

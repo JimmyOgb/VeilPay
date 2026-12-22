@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ArrowRight, ExternalLink, ShieldCheck } from "lucide-react";
 import {
   DEMO_CONTRACTOR_ADDRESS,
-  PHASE1_EVIDENCE,
+  PHASE9_INCOME_VERIFIER_V2_VERIFY_TX,
   TESTNET_CONFIG,
   explorerTxUrl,
 } from "@/lib/config";
@@ -19,7 +19,7 @@ export default function TutorialPage() {
       num: "01",
       time: "0:00 – 0:15",
       title: "Inspect live Stellar Testnet telemetry on /",
-      body: "Open the landing page to inspect live RPC reads directly from our deployed TreasuryVault (500+ XLM deposited, 200 XLM earning yield in Blend Capital v2), PayrollToken (4 anchored receipts C0–C3; 3-period N = 3 ZK window for Periods 1–3, plus Period #4 via EmployerSmartAccount Rule #1), and IncomeVerifier (verified ≥ 6,000 attestation at Ledger #6332358).",
+      body: "Open the landing page to inspect live RPC reads directly from our deployed TreasuryVault (500+ XLM deposited, 200 XLM earning yield in Blend Capital v2), PayrollToken (4 anchored receipts C0–C3; 3-period N = 3 ZK window for Periods 1–3, plus Period #4 via EmployerSmartAccount Rule #1), and IncomeVerifier v2 (verified ≥ 6,000 attestation at Ledger #6386100 with KYB-verified employer 'Meridian Labs Global' and latest receipt ledger #6332355).",
       ctaLabel: "Open Overview",
       ctaHref: "/",
     },
@@ -27,7 +27,7 @@ export default function TutorialPage() {
       num: "02",
       time: "0:15 – 0:35",
       title: "Explore employer float & generate a real ZK proof on /app",
-      body: "Stay in Read-Only Live Testnet Explorer mode (zero wallet needed). Inspect the Blend v2 vault position and PayrollPolicy guardrails, then switch to the Contractor Private Inbox tab (Adaeze Okonkwo), keep threshold 6,000 (or try 7,400), and click 'Generate Real UltraHonk Proof' to run Noir + Barretenberg 0.87.0 live.",
+      body: "Stay in Read-Only Live Testnet Explorer mode (zero wallet needed). Inspect the Blend v2 vault position and PayrollPolicy guardrails, then switch to the Contractor Private Inbox tab (Adaeze Okonkwo), keep threshold 6,000 (or try 7,400), and click 'Generate Real UltraHonk Proof' to run Noir + Barretenberg 0.87.0 locally in a browser WASM Web Worker (zero server witness exposure, with automatic POST /api/prove fallback).",
       ctaLabel: "Open Console",
       ctaHref: "/app",
     },
@@ -35,7 +35,7 @@ export default function TutorialPage() {
       num: "03",
       time: "0:35 – 0:50",
       title: "Verify on-chain & run 'Try to Break It' on /proof",
-      body: "Send your proof straight to /proof (or use the preloaded Phase 1 Testnet proof bundle) and click 'Verify On-Chain via Soroban RPC'. Then click 'Run All 4 Live Checks' to watch deployed Testnet contracts reject threshold=8000 with Error(Contract, #3604), amount=50000 with false, and attacker=100 with false.",
+      body: "Send your proof straight to /proof (or use the preloaded Phase 1 Testnet proof bundle) and click 'Verify On-Chain via Soroban RPC'. Then click 'Run All 5 Live Checks' to watch deployed Testnet contracts reject threshold=8000 with Error(Contract, #3604), wash self-transfer receipts with Error(Contract, #3605), amount=50000 with false, and attacker=100 with false.",
       ctaLabel: "Open Verifier",
       ctaHref: "/proof",
     },
@@ -45,7 +45,7 @@ export default function TutorialPage() {
       title: "Query live JSON agent endpoints or inspect Stellar Expert",
       body: "Automated agents and backend verifiers can call GET /api/policy-check and GET /api/attestation for fail-closed JSON proofs backed by live Soroban Testnet RPC, or inspect every settled transaction directly on Stellar Expert.",
       ctaLabel: "Inspect Live ZK Tx",
-      ctaHref: explorerTxUrl(PHASE1_EVIDENCE.transactions.step5_verify_income_zk),
+      ctaHref: explorerTxUrl(PHASE9_INCOME_VERIFIER_V2_VERIFY_TX),
       external: true,
     },
   ];
@@ -65,7 +65,7 @@ export default function TutorialPage() {
     },
     {
       id: "cargo-test",
-      title: "Rust Unit & Adversarial Contract Tests (23/23)",
+      title: "Rust Unit & Adversarial Contract Tests (27/27)",
       provenance: "contracts/workspace + infra · cargo test",
       cmd: `cargo test --workspace`,
     },

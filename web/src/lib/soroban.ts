@@ -13,6 +13,7 @@ import {
   DEMO_CONTRACTOR_ADDRESS,
   DEMO_EMPLOYER_ADDRESS,
   DEMO_PERSONA,
+  DEMO_WASH_ADDRESS,
   NETWORK_PASSPHRASE,
   PHASE1_PROOF_FIXTURE,
   RPC_URL,
@@ -117,8 +118,12 @@ export interface OnChainReceipt {
 
 export interface OnChainAttestation {
   recipient: string;
+  employer: string;
+  employerVerified: boolean;
+  employerLabel: string | null;
   threshold: string;
   periods: number[];
+  latestReceiptLedger: number;
   verifiedAtLedger: number;
 }
 
@@ -146,7 +151,12 @@ export interface LiveSystemSnapshot {
   proofBytesLen: number;
 }
 
-export type AdversarialKey = "allowed" | "overcap" | "attacker" | "inflated";
+export type AdversarialKey =
+  | "allowed"
+  | "overcap"
+  | "attacker"
+  | "inflated"
+  | "wash";
 
 export interface AdversarialCheckState {
   status: "idle" | "running" | "done" | "rpc-error";
@@ -240,8 +250,11 @@ export async function fetchLiveSystemSnapshot(
     ]),
     simulateReadOnly<{
       recipient: string;
+      employer: string;
+      employer_verified: boolean;
       threshold: bigint;
       periods: number[];
+      latest_receipt_ledger: number;
       verified_at_ledger: number;
     } | null>(income_verifier, "get_attestation", [
       new Address(employeeAddress).toScVal(),
@@ -352,6 +365,18 @@ export async function fetchLiveSystemSnapshot(
     };
   }
 
+  let employerLabel: string | null = null;
+  if (attestationRes.ok && attestationRes.value?.employer) {
+    const labelRes = await simulateReadOnly<string | null>(
+      income_verifier,
+      "get_employer_label",
+      [new Address(attestationRes.value.employer).toScVal()]
+    );
+    if (labelRes.ok && typeof labelRes.value === "string") {
+      employerLabel = labelRes.value;
+    }
+  }
+
   return {
     fetchedAtUtc: new Date().toISOString(),
     latestLedger,
@@ -373,8 +398,12 @@ export async function fetchLiveSystemSnapshot(
       attestationRes.ok && attestationRes.value
         ? {
             recipient: attestationRes.value.recipient,
+            employer: attestationRes.value.employer,
+            employerVerified: Boolean(attestationRes.value.employer_verified),
+            employerLabel,
             threshold: attestationRes.value.threshold.toString(),
             periods: attestationRes.value.periods.map(Number),
+            latestReceiptLedger: Number(attestationRes.value.latest_receipt_ledger),
             verifiedAtLedger: Number(attestationRes.value.verified_at_ledger),
           }
         : null,
@@ -649,12 +678,65 @@ export async function fetchLiveAdversarialMatrix(
     }
   };
 
-  const [allowed, overcap, attacker, inflated] = await Promise.all([
+  const runWash = async (): Promise<AdversarialCheckState> => {
+    try {
+      const res = await withTimeout(
+        simulateIncomeProofVerification({
+          recipient: DEMO_WASH_ADDRESS,
+          periodIds: [1, 2, 3],
+          threshold: 6000,
+          proofHex: PHASE1_PROOF_FIXTURE.proof_hex,
+        }),
+        timeoutMs,
+        "IncomeVerifier::verify_income_proof(wash-self-transfer)"
+      );
+      if (!res.ok && (res.errorCode === "#3605" || res.errorCode === "#3607")) {
+        return {
+          status: "done",
+          passedExpectation: true,
+          isRejection: true,
+          rawOutput: res.rawOutput,
+          latestLedger: res.latestLedger,
+          latencyMs: res.latencyMs,
+          errorCode: res.errorCode,
+        };
+      }
+      if (!res.ok && !res.errorCode) {
+        return {
+          status: "rpc-error",
+          passedExpectation: false,
+          isRejection: true,
+          rawOutput: res.rawOutput,
+          latestLedger: res.latestLedger,
+          latencyMs: res.latencyMs,
+        };
+      }
+      return {
+        status: "done",
+        passedExpectation: false,
+        isRejection: true,
+        rawOutput: res.rawOutput,
+        latestLedger: res.latestLedger,
+        latencyMs: res.latencyMs,
+        errorCode: res.errorCode,
+      };
+    } catch (err) {
+      return {
+        status: "rpc-error",
+        passedExpectation: false,
+        isRejection: true,
+        rawOutput: err instanceof Error ? err.message : String(err),
+      };
+    }
+  };
+
+  const [allowed, overcap, attacker, inflated, wash] = await Promise.all([
     runAllowed(),
     runOvercap(),
     runAttacker(),
     runInflated(),
+    runWash(),
   ]);
 
-  return { allowed, overcap, attacker, inflated };
+  return { allowed, overcap, attacker, inflated, wash };
 }

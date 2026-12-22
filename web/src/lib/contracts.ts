@@ -12,7 +12,7 @@ export const VEILPAY_CONTRACTS = {
   treasuryVault: "CAPR24OYSJDK7GCYIYLOYJ3BCLFDOA6NRDZEQHGXK4CATFKG2RLROGUD",
   payrollToken: "CBWXBEQTH3ZJXVU3F4NVZJKUJKSKYUDNMQ2OIE23KLCJ4ZCXVHPA3LBR",
   payrollPolicy: "CBPPPF5H74TPYH67562DYMHWFMNYIE7PDWT2X74VGOORCC3CXQV2F2SF",
-  incomeVerifier: "CBGGU7TZBYAEE6BLBWJGKU7GMNMJDNZOCCGKPQBOH7DU5A4V4FNSTAT5",
+  incomeVerifier: "CA5JCBBV5V2FQ2LMUWXARH7BB5BAVAC7AERFHQ3KSRQFKC2XGMBGOKKB",
 
   // OpenZeppelin stellar-contracts v0.8.0 support contracts (3)
   employerSmartAccount:
@@ -52,9 +52,9 @@ export const DEPLOYED_CONTRACT_LIST = [
   },
   {
     key: "incomeVerifier" as const,
-    name: "IncomeVerifier",
+    name: "IncomeVerifier v2",
     category: "Core",
-    role: "Protocol 30 BN254 UltraHonk Noir ZK verifier",
+    role: "BN254 UltraHonk Noir verifier + employer KYB registry & recency",
     id: VEILPAY_CONTRACTS.incomeVerifier,
   },
   {

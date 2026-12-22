@@ -1,7 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import type {
+  ProverWorkerRequest,
+  ProverWorkerResponse,
+} from "@/workers/prover.worker";
 import { SsrNumber } from "@/components/SsrNumber";
 import { HonestLimitationsCard } from "@/components/HonestLimitationsCard";
 import { InteractiveConsole } from "@/components/InteractiveConsole";
@@ -63,6 +67,7 @@ interface GeneratedProofState {
   proofBytesLen: number;
   commitmentsHex64: string[];
   durationMs: number;
+  executionMode: "browser-wasm" | "serverless-fallback";
 }
 
 function stroopsToNumber(stroops: string | undefined): number | null {
@@ -97,6 +102,81 @@ export function ConsoleClient({
   const [proveError, setProveError] = useState<string | null>(null);
   const [generatedProof, setGeneratedProof] =
     useState<GeneratedProofState | null>(null);
+  const proverWorkerRef = useRef<Worker | null>(null);
+  const proverReqIdRef = useRef(0);
+
+  useEffect(() => {
+    return () => {
+      if (proverWorkerRef.current) {
+        proverWorkerRef.current.terminate();
+        proverWorkerRef.current = null;
+      }
+    };
+  }, []);
+
+  function runBrowserWasmProver(
+    amounts: number[],
+    blindings: string[],
+    threshold: number
+  ): Promise<ProverWorkerResponse> {
+    return new Promise((resolve, reject) => {
+      if (
+        typeof window === "undefined" ||
+        typeof Worker === "undefined" ||
+        typeof WebAssembly === "undefined"
+      ) {
+        reject(new Error("Browser Web Worker / WebAssembly unavailable"));
+        return;
+      }
+
+      try {
+        if (!proverWorkerRef.current) {
+          proverWorkerRef.current = new Worker(
+            new URL("../workers/prover.worker.ts", import.meta.url),
+            { type: "module" }
+          );
+        }
+      } catch (err) {
+        reject(err instanceof Error ? err : new Error(String(err)));
+        return;
+      }
+
+      const worker = proverWorkerRef.current;
+      const reqId = ++proverReqIdRef.current;
+
+      const timer = window.setTimeout(() => {
+        worker.terminate();
+        proverWorkerRef.current = null;
+        reject(new Error("Browser WASM prover timed out after 90s"));
+      }, 90_000);
+
+      const handleMessage = (ev: MessageEvent<ProverWorkerResponse>) => {
+        if (!ev.data || ev.data.id !== reqId) return;
+        window.clearTimeout(timer);
+        worker.removeEventListener("message", handleMessage);
+        worker.removeEventListener("error", handleError);
+        resolve(ev.data);
+      };
+
+      const handleError = (ev: ErrorEvent) => {
+        window.clearTimeout(timer);
+        worker.removeEventListener("message", handleMessage);
+        worker.removeEventListener("error", handleError);
+        worker.terminate();
+        proverWorkerRef.current = null;
+        reject(new Error(ev.message || "Browser WASM worker runtime error"));
+      };
+
+      worker.addEventListener("message", handleMessage);
+      worker.addEventListener("error", handleError);
+      worker.postMessage({
+        id: reqId,
+        amounts,
+        blindings,
+        threshold,
+      } satisfies ProverWorkerRequest);
+    });
+  }
 
   // Inline "Try to Break It" state
   const [breakTestRunning, setBreakTestRunning] = useState<string | null>(null);
@@ -132,34 +212,75 @@ export function ConsoleClient({
     const thresholdNum = Number(thresholdInput);
 
     const provePromise = (async () => {
-      const res = await fetch("/api/prove", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          amounts: DEMO_PERSONA.amounts,
-          blindings: DEMO_PERSONA.blindings,
-          threshold: thresholdNum,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok || !data.ok) {
-        throw new Error(data.error || "Proof generation failed");
+      // 1. Primary path: Client-Side Browser WASM Web Worker (zero server witness exposure)
+      let workerRuntimeError: string | null = null;
+      try {
+        const workerRes = await runBrowserWasmProver(
+          DEMO_PERSONA.amounts,
+          DEMO_PERSONA.blindings,
+          thresholdNum
+        );
+        if (workerRes.ok) {
+          const next: GeneratedProofState = {
+            threshold: workerRes.threshold,
+            proofHex: workerRes.proofHex,
+            proofBytesLen: workerRes.proofBytesLen,
+            commitmentsHex64: workerRes.commitmentsHex64,
+            durationMs: workerRes.durationMs,
+            executionMode: "browser-wasm",
+          };
+          setGeneratedProof(next);
+          return next;
+        }
+        if (workerRes.isCircuitRejection) {
+          // Genuine Noir constraint failure (e.g. threshold 8,000 > 7,400): fail closed immediately.
+          throw new Error(workerRes.error);
+        }
+        workerRuntimeError = workerRes.error;
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        if (msg.startsWith("Noir / UltraHonk prover rejected witness:")) {
+          throw err;
+        }
+        workerRuntimeError = msg;
       }
-      const next: GeneratedProofState = {
-        threshold: data.threshold,
-        proofHex: data.proofHex,
-        proofBytesLen: data.proofBytesLen,
-        commitmentsHex64: data.commitmentsHex64,
-        durationMs: data.durationMs,
-      };
-      setGeneratedProof(next);
-      return next;
+
+      // 2. Automatic fallback: Serverless Node prover (POST /api/prove) only if WASM/Worker unavailable
+      if (workerRuntimeError) {
+        const res = await fetch("/api/prove", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            amounts: DEMO_PERSONA.amounts,
+            blindings: DEMO_PERSONA.blindings,
+            threshold: thresholdNum,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          throw new Error(data.error || "Proof generation failed");
+        }
+        const next: GeneratedProofState = {
+          threshold: data.threshold,
+          proofHex: data.proofHex,
+          proofBytesLen: data.proofBytesLen,
+          commitmentsHex64: data.commitmentsHex64,
+          durationMs: data.durationMs,
+          executionMode: "serverless-fallback",
+        };
+        setGeneratedProof(next);
+        return next;
+      }
+
+      throw new Error("Proof generation failed");
     })();
 
     toast.promise(provePromise, {
-      loading: `Generating UltraHonk proof (threshold ≥ ${thresholdNum.toLocaleString()})…`,
+      loading: `Synthesizing UltraHonk proof in browser WASM (threshold ≥ ${thresholdNum.toLocaleString()})…`,
       success: (data) =>
-        `UltraHonk proof verified locally in ${data.durationMs.toLocaleString()} ms (${data.proofBytesLen.toLocaleString()} B)`,
+        data.executionMode === "browser-wasm"
+          ? `Proved locally in Browser WASM in ${data.durationMs.toLocaleString()} ms (${data.proofBytesLen.toLocaleString()} B)`
+          : `UltraHonk proof generated via Serverless Fallback in ${data.durationMs.toLocaleString()} ms (${data.proofBytesLen.toLocaleString()} B)`,
       error: (err) =>
         `Circuit rejected witness: ${err instanceof Error ? err.message : String(err)}`,
     });
@@ -1033,7 +1154,7 @@ export function ConsoleClient({
 
                 {generatedProof && (
                   <div className="rounded-sm border border-verified/30 bg-verified-tint/60 p-3.5 space-y-3">
-                    <div className="flex items-center justify-between text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                       <span className="inline-flex items-center gap-1.5 font-semibold text-verified">
                         <CheckCircle2 className="h-4 w-4" />
                         Proof Generated
@@ -1042,6 +1163,19 @@ export function ConsoleClient({
                         status="verified"
                         detail={`${generatedProof.durationMs.toLocaleString()} ms`}
                       />
+                    </div>
+                    <div
+                      data-testid="prover-execution-badge"
+                      className={`inline-flex items-center gap-1.5 rounded-sm border px-2 py-1 font-mono text-[10.5px] font-medium ${
+                        generatedProof.executionMode === "browser-wasm"
+                          ? "border-verified/30 bg-paper-raised text-verified"
+                          : "border-pending/30 bg-pending-tint text-pending"
+                      }`}
+                    >
+                      <Lock className="h-3 w-3 shrink-0" />
+                      {generatedProof.executionMode === "browser-wasm"
+                        ? "Proved Locally in Browser WASM — Zero Server Witness Exposure"
+                        : "Serverless Fallback (POST /api/prove)"}
                     </div>
                     <div className="grid grid-cols-2 gap-2 font-mono text-[11px] text-ink tnum">
                       <div>
@@ -1066,7 +1200,8 @@ export function ConsoleClient({
                 )}
 
                 <div className="provenance">
-                  POST /api/prove · @noir-lang/noir_js@1.0.0-beta.9 · @aztec/bb.js@0.87.0
+                  Browser WASM Web Worker (zero server witness exposure; POST /api/prove fallback) ·
+                  @noir-lang/noir_js@1.0.0-beta.9 · @aztec/bb.js@0.87.0
                 </div>
               </div>
             </div>
