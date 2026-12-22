@@ -13,8 +13,8 @@ use crate::{
 /// Real Barretenberg 0.87.0 Keccak VK (1,760 bytes) and UltraHonk proof (14,592 bytes)
 /// generated from `circuits/income_threshold/src/main.nr` for amounts [2400, 2400, 2600]
 /// (total = 7400 >= 6000) with blindings [111111, 222222, 333333].
-const REAL_VK: &[u8] = include_bytes!("../../../circuits/income_threshold/target/vk");
-const REAL_PROOF: &[u8] = include_bytes!("../../../circuits/income_threshold/target/proof.bin");
+const REAL_VK: &[u8] = include_bytes!("../../../circuits/income_threshold/fixtures/vk");
+const REAL_PROOF: &[u8] = include_bytes!("../../../circuits/income_threshold/fixtures/proof.bin");
 
 const C0_HEX: &str = "1283cd80629745f2b1deef3858a8430a601f3d3703f70306b94fe3ce4a5f4d390515a8d76053e68a2939b818f77af33e9ef12f2e64094f591d53142aef3892b1";
 const C1_HEX: &str = "2053edab498ca0d2b36f670868a1474ee6d2e577df9575bb267b0ab190f14cd4016cad46edb8d5ad5943dfd097a99fe58b9e2dfabd7158b9f0041e7df9eb2f19";

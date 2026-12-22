@@ -65,7 +65,7 @@ export default function TutorialPage() {
     },
     {
       id: "cargo-test",
-      title: "Rust Unit & Adversarial Contract Tests (21/21)",
+      title: "Rust Unit & Adversarial Contract Tests (23/23)",
       provenance: "contracts/workspace + infra · cargo test",
       cmd: `cargo test --workspace`,
     },
@@ -82,7 +82,7 @@ export default function TutorialPage() {
       {/* Header */}
       <div className="space-y-2.5 pb-6 border-b border-hairline">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="eyebrow">60-Second Judge Walkthrough</span>
+          <span className="eyebrow">60-Second Live Walkthrough</span>
           <StatusBadge status="live" detail="zero wallet required" />
         </div>
         <h1 className="font-display text-3xl sm:text-4xl font-normal text-ink">

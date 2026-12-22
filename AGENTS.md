@@ -32,7 +32,7 @@ npm run build
 npm run dev
 ```
 
-### Run Rust Unit & Adversarial Tests (21 tests)
+### Run Rust Unit & Adversarial Tests (23 tests)
 ```bash
 cargo test --workspace
 ```

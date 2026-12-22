@@ -56,7 +56,7 @@ Open `http://localhost:3000`.
 ### Optional: Run Contract Tests & Query Live Verification APIs
 
 ```bash
-# Run all 21 Rust unit & adversarial smart-contract tests (21 passed, 0 failed)
+# Run all 23 Rust unit & adversarial smart-contract tests (23 passed, 0 failed)
 cargo test --workspace
 
 # Query live fail-closed JSON endpoints (documented in SKILL.md)
@@ -152,7 +152,7 @@ All 9 contracts are live on **Stellar Testnet** (`https://soroban-testnet.stella
 ## What Is Finished vs. Current Limitations
 
 ### What Is Finished & Live on Stellar Testnet
-- **4 Core Soroban Contracts + 3 OpenZeppelin v0.8.0 Support Contracts** deployed and verified on Stellar Testnet (both instances and WASM `ContractCode` TTL-extended ~30d), covered by `21/21` passing Rust unit and adversarial tests (`cargo test --workspace`) and `0` Clippy warnings.
+- **4 Core Soroban Contracts + 3 OpenZeppelin v0.8.0 Support Contracts** deployed and verified on Stellar Testnet (both instances and WASM `ContractCode` TTL-extended ~30d), covered by `23/23` passing Rust unit and adversarial tests (`cargo test --workspace`) and `0` Clippy warnings.
 - **Live Blend Capital v2 Yield Integration** supplying idle `TreasuryVault` float and reading real-time redeemable balance and accrued yield directly from the Testnet Blend v2 pool.
 - **Live Delegated Smart Account Enforcement** (`EmployerSmartAccount::__check_auth → PayrollPolicy::enforce`) verified on-chain: recipient allowlisting on encrypted `PayrollToken::confidential_transfer` (Rule #1) and rolling cycle spend caps (`10,000 units`) + allowlisting on plaintext `XlmSac::transfer` (Rule #2).
 - **Live Serverless Noir UltraHonk Prover (`POST /api/prove`) & On-Chain BN254 Verifier (`/proof`)** with pre-populated SSR adversarial checks and fail-closed JSON APIs (`/api/policy-check`, `/api/attestation`).

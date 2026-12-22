@@ -91,3 +91,112 @@ impl CustomAccountInterface for EmployerSmartAccount {
 
 #[contractimpl(contracttrait)]
 impl SmartAccount for EmployerSmartAccount {}
+
+#[cfg(test)]
+mod test {
+    extern crate std;
+
+    use soroban_sdk::{
+        auth::Context,
+        contract, contractimpl,
+        testutils::Address as _,
+        vec, Address, Env, String, Vec,
+    };
+    use stellar_accounts::{
+        policies::Policy,
+        smart_account::{ContextRule, ContextRuleType, Signer},
+    };
+
+    use crate::{EmployerSmartAccount, EmployerSmartAccountClient, PayrollPolicyParams};
+
+    #[contract]
+    struct TestPayrollPolicy;
+
+    #[contractimpl]
+    impl Policy for TestPayrollPolicy {
+        type AccountParams = PayrollPolicyParams;
+
+        fn install(
+            e: &Env,
+            install_params: PayrollPolicyParams,
+            context_rule: ContextRule,
+            smart_account: Address,
+        ) {
+            smart_account.require_auth();
+            e.storage()
+                .instance()
+                .set(&context_rule.id, &install_params.max_cycle_spend);
+        }
+
+        fn enforce(
+            _e: &Env,
+            _context: Context,
+            _authenticated_signers: Vec<Signer>,
+            _context_rule: ContextRule,
+            _smart_account: Address,
+        ) {
+        }
+
+        fn uninstall(_e: &Env, _context_rule: ContextRule, _smart_account: Address) {}
+    }
+
+    #[test]
+    fn admin_can_install_payroll_rule_and_trigger_policy_install() {
+        let e = Env::default();
+        e.mock_all_auths();
+
+        let admin = Address::generate(&e);
+        let contractor = Address::generate(&e);
+        let target_token = Address::generate(&e);
+        let policy_id = e.register(TestPayrollPolicy, ());
+
+        let account_id = e.register(EmployerSmartAccount, (admin.clone(),));
+        let client = EmployerSmartAccountClient::new(&e, &account_id);
+
+        let rule = client.install_payroll_rule(
+            &target_token,
+            &String::from_str(&e, "payroll_rule_1"),
+            &vec![&e, Signer::Delegated(admin)],
+            &policy_id,
+            &10_000,
+            &17_280,
+            &vec![&e, contractor],
+        );
+
+        assert_eq!(rule.id, 1);
+        assert_eq!(rule.context_type, ContextRuleType::CallContract(target_token));
+        assert_eq!(rule.policies.len(), 1);
+        assert_eq!(rule.policies.get(0), Some(policy_id.clone()));
+
+        e.as_contract(&policy_id, || {
+            let stored_cap: Option<i128> = e.storage().instance().get(&rule.id);
+            assert_eq!(stored_cap, Some(10_000));
+        });
+    }
+
+    #[test]
+    #[should_panic]
+    fn unauthorized_caller_cannot_install_payroll_rule() {
+        let e = Env::default();
+        let admin = Address::generate(&e);
+        let contractor = Address::generate(&e);
+        let target_token = Address::generate(&e);
+        let policy_id = e.register(TestPayrollPolicy, ());
+
+        e.mock_all_auths();
+        let account_id = e.register(EmployerSmartAccount, (admin.clone(),));
+        let client = EmployerSmartAccountClient::new(&e, &account_id);
+
+        // Strip all auths: installing a payroll rule without admin auth must panic
+        e.set_auths(&[]);
+        client.install_payroll_rule(
+            &target_token,
+            &String::from_str(&e, "unauthorized_rule"),
+            &vec![&e, Signer::Delegated(admin)],
+            &policy_id,
+            &10_000,
+            &17_280,
+            &vec![&e, contractor],
+        );
+    }
+}

@@ -357,8 +357,8 @@ export function HomeClient({
           <div className="p-4 flex flex-col justify-between gap-2 col-span-2 sm:col-span-1">
             <div className="eyebrow">Contract Tests</div>
             <div className="font-mono text-lg sm:text-xl font-semibold text-ink tabular-nums tnum">
-              <span className="tabular-nums tnum">21</span>
-              <span className="text-ink-muted">/21</span>{" "}
+              <span className="tabular-nums tnum">23</span>
+              <span className="text-ink-muted">/23</span>{" "}
               <span className="text-xs font-normal text-ink-muted">tests</span>
             </div>
             <div className="provenance truncate">cargo test --workspace</div>

@@ -77,7 +77,7 @@ mod test {
 
     use crate::{OzVerifier, OzVerifierClient};
 
-    const REAL_VK: &[u8] = include_bytes!("../../../circuits/income_threshold/target/vk");
+    const REAL_VK: &[u8] = include_bytes!("../../../circuits/income_threshold/fixtures/vk");
 
     #[test]
     fn testnet_bypass_allows_unregistered_circuit_when_enabled() {
