@@ -2,7 +2,7 @@
 
 **Pay remote teams privately on Stellar while idle payroll earns yield and let workers prove their income to landlords or lenders in one click without exposing their wallet.**
 
-[Live App](https://veilpay-dusky.vercel.app) · [Live Verifier (`/proof`)](https://veilpay-dusky.vercel.app/proof) · [Interactive Console (`/app`)](https://veilpay-dusky.vercel.app/app) · [60-Second Guide (`/tutorial`)](https://veilpay-dusky.vercel.app/tutorial) · [MIT License](./LICENSE)
+[Live App](https://veilpay-dusky.vercel.app) · [Demo Video (YouTube)](https://youtu.be/-teMQWVtLTI) · [Live Verifier (`/proof`)](https://veilpay-dusky.vercel.app/proof) · [Interactive Console (`/app`)](https://veilpay-dusky.vercel.app/app) · [60-Second Guide (`/tutorial`)](https://veilpay-dusky.vercel.app/tutorial) · [MIT License](./LICENSE)
 
 **Who It Is For:**
 - **Global employers & startups** who want fast, low-cost Stellar payroll without broadcasting every salary on a public ledger or letting payroll cash sit idle.
@@ -11,6 +11,8 @@
 ---
 
 ## Try It Live in 60 Seconds (https://veilpay-dusky.vercel.app)
+
+> **2-Minute Walkthrough Video:** [Watch VeilPay Live on Stellar Testnet (YouTube)](https://youtu.be/-teMQWVtLTI) — covers live Blend v2 yield, Smart Account policies, interactive Testnet confidential transfers, and zero-wallet Noir UltraHonk income verification.
 
 No account setup or API keys are required. Pick any of the three live paths below:
 
