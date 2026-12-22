@@ -259,11 +259,11 @@ export function HomeClient({
         {/* Single Showpiece Visual: Magic UI Animated Beam */}
         <VeilPayArchitectureBeam snapshot={snapshot} error={error} />
 
-        {/* Editorial NumberFlow Metric Strip with Provenance under every metric */}
+        {/* Editorial Metric Strip with Provenance under every metric */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 border border-hairline rounded-md bg-paper-raised divide-y sm:divide-y-0 sm:divide-x divide-hairline overflow-hidden">
           <div className="p-4 flex flex-col justify-between gap-2">
             <div className="eyebrow">Treasury Float</div>
-            <div className="font-mono text-lg sm:text-xl font-semibold text-ink tnum">
+            <div className="font-mono text-lg sm:text-xl font-semibold text-ink tabular-nums tnum">
               {depositedXlm !== null ? (
                 <>
                   <SsrNumber
@@ -273,7 +273,10 @@ export function HomeClient({
                   <span className="text-xs font-normal text-ink-muted">XLM</span>
                 </>
               ) : (
-                <span className="text-rejected text-sm">unverified</span>
+                <span className="inline-flex flex-wrap items-center gap-1.5">
+                  <span>—</span>
+                  <StatusBadge status="unverified" detail="rpc-error" />
+                </span>
               )}
             </div>
             <div className="provenance truncate">
@@ -285,7 +288,7 @@ export function HomeClient({
 
           <div className="p-4 flex flex-col justify-between gap-2">
             <div className="eyebrow">Blend v2 Float</div>
-            <div className="font-mono text-lg sm:text-xl font-semibold text-verified tnum">
+            <div className="font-mono text-lg sm:text-xl font-semibold text-verified tabular-nums tnum">
               {deployedXlm !== null ? (
                 <>
                   <SsrNumber
@@ -295,37 +298,53 @@ export function HomeClient({
                   <span className="text-xs font-normal text-verified/80">XLM</span>
                 </>
               ) : (
-                <span className="text-rejected text-sm">unverified</span>
+                <span className="inline-flex flex-wrap items-center gap-1.5 text-ink">
+                  <span>—</span>
+                  <StatusBadge status="unverified" detail="rpc-error" />
+                </span>
               )}
             </div>
             <div className="provenance truncate">
-              live · Blend v2 pool · {shortAddress(TESTNET_CONFIG.blend_v2_pool, 4, 4)}
+              {snapshot
+                ? `live · Blend v2 pool · ${shortAddress(TESTNET_CONFIG.blend_v2_pool, 4, 4)}`
+                : "unverified · rpc-error"}
             </div>
           </div>
 
           <div className="p-4 flex flex-col justify-between gap-2">
             <div className="eyebrow">Anchored Receipts</div>
-            <div className="font-mono text-lg sm:text-xl font-semibold text-ink tnum">
+            <div className="font-mono text-lg sm:text-xl font-semibold text-ink tabular-nums tnum">
               {snapshot ? (
                 <>
-                  <SsrNumber value={snapshot.employeePeriodCount} />{" "}
+                  <span className="tabular-nums tnum">
+                    {snapshot.employeePeriodCount.toLocaleString("en-US")}
+                  </span>{" "}
                   <span className="text-xs font-normal text-ink-muted">
-                    receipts (C0–C{Math.max(0, snapshot.employeePeriodCount - 1)})
+                    {snapshot.employeePeriodCount > 0
+                      ? `receipts (C0–C${snapshot.employeePeriodCount - 1})`
+                      : "receipts"}
                   </span>
                 </>
               ) : (
-                <span className="text-rejected text-sm">unverified</span>
+                <span className="inline-flex flex-wrap items-center gap-1.5">
+                  <span>—</span>
+                  <StatusBadge status="unverified" detail="rpc-error" />
+                </span>
               )}
             </div>
             <div className="provenance truncate">
-              live · PayrollToken · 3-period ZK window (1–3)
+              {snapshot
+                ? "live · PayrollToken · 3-period ZK window (1–3)"
+                : "unverified · rpc-error"}
             </div>
           </div>
 
           <div className="p-4 flex flex-col justify-between gap-2">
             <div className="eyebrow">UltraHonk Proof</div>
-            <div className="font-mono text-lg sm:text-xl font-semibold text-ink tnum">
-              <SsrNumber value={proofBytesLen} />{" "}
+            <div className="font-mono text-lg sm:text-xl font-semibold text-ink tabular-nums tnum">
+              <span className="tabular-nums tnum">
+                {proofBytesLen.toLocaleString("en-US")}
+              </span>{" "}
               <span className="text-xs font-normal text-ink-muted">B proof</span>
             </div>
             <div className="provenance truncate">
@@ -337,8 +356,8 @@ export function HomeClient({
 
           <div className="p-4 flex flex-col justify-between gap-2 col-span-2 sm:col-span-1">
             <div className="eyebrow">Contract Tests</div>
-            <div className="font-mono text-lg sm:text-xl font-semibold text-ink tnum">
-              <SsrNumber value={15} />
+            <div className="font-mono text-lg sm:text-xl font-semibold text-ink tabular-nums tnum">
+              <span className="tabular-nums tnum">15</span>
               <span className="text-ink-muted">/15</span>{" "}
               <span className="text-xs font-normal text-ink-muted">tests</span>
             </div>

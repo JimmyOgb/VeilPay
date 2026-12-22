@@ -409,11 +409,11 @@ export function ConsoleClient({
 
         {/* EMPLOYER TAB */}
         <TabsContent value="employer" className="space-y-6">
-          {/* Live Vault Stats (NumberFlow + Provenance) */}
+          {/* Live Vault Stats (SSR-safe light-DOM tabular-nums + Provenance) */}
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 border border-hairline rounded-md bg-paper-raised divide-y sm:divide-y-0 sm:divide-x divide-hairline overflow-hidden">
             <div className="p-4 space-y-1.5">
               <div className="eyebrow">Total Deposited Float</div>
-              <div className="font-mono text-xl font-semibold text-ink tnum">
+              <div className="font-mono text-xl font-semibold text-ink tabular-nums tnum">
                 {depositedXlm !== null ? (
                   <>
                     <SsrNumber
@@ -423,17 +423,20 @@ export function ConsoleClient({
                     <span className="text-xs font-normal text-ink-muted">XLM</span>
                   </>
                 ) : (
-                  <span className="text-rejected text-sm">unverified</span>
+                  <span className="inline-flex flex-wrap items-center gap-1.5">
+                    <span>—</span>
+                    <StatusBadge status="unverified" detail="rpc-error" />
+                  </span>
                 )}
               </div>
               <div className="provenance">
-                {snapshot ? formatRawStroops(snapshot.vault.totalDeposited) : "rpc-error"}
+                {snapshot ? formatRawStroops(snapshot.vault.totalDeposited) : "unverified · rpc-error"}
               </div>
             </div>
 
             <div className="p-4 space-y-1.5">
               <div className="eyebrow text-verified">Blend v2 Deployed Float</div>
-              <div className="font-mono text-xl font-semibold text-verified tnum">
+              <div className="font-mono text-xl font-semibold text-verified tabular-nums tnum">
                 {deployedXlm !== null ? (
                   <>
                     <SsrNumber
@@ -443,17 +446,20 @@ export function ConsoleClient({
                     <span className="text-xs font-normal text-verified/80">XLM</span>
                   </>
                 ) : (
-                  <span className="text-rejected text-sm">unverified</span>
+                  <span className="inline-flex flex-wrap items-center gap-1.5 text-ink">
+                    <span>—</span>
+                    <StatusBadge status="unverified" detail="rpc-error" />
+                  </span>
                 )}
               </div>
               <div className="provenance">
-                {snapshot ? formatRawStroops(snapshot.vault.deployedPrincipal) : "rpc-error"}
+                {snapshot ? formatRawStroops(snapshot.vault.deployedPrincipal) : "unverified · rpc-error"}
               </div>
             </div>
 
             <div className="p-4 space-y-1.5">
               <div className="eyebrow">Vault Idle Balance</div>
-              <div className="font-mono text-xl font-semibold text-ink tnum">
+              <div className="font-mono text-xl font-semibold text-ink tabular-nums tnum">
                 {idleXlm !== null ? (
                   <>
                     <SsrNumber
@@ -463,18 +469,28 @@ export function ConsoleClient({
                     <span className="text-xs font-normal text-ink-muted">XLM</span>
                   </>
                 ) : (
-                  <span className="text-rejected text-sm">unverified</span>
+                  <span className="inline-flex flex-wrap items-center gap-1.5">
+                    <span>—</span>
+                    <StatusBadge status="unverified" detail="rpc-error" />
+                  </span>
                 )}
               </div>
               <div className="provenance">
-                {snapshot ? formatRawStroops(snapshot.vault.idleBalance) : "rpc-error"}
+                {snapshot ? formatRawStroops(snapshot.vault.idleBalance) : "unverified · rpc-error"}
               </div>
             </div>
 
             <div className="p-4 space-y-1.5">
               <div className="eyebrow">Active Yield Adapter</div>
               <div className="font-mono text-xl font-semibold text-ink">
-                {snapshot ? snapshot.vault.yieldAdapterLabel : "—"}
+                {snapshot ? (
+                  snapshot.vault.yieldAdapterLabel
+                ) : (
+                  <span className="inline-flex flex-wrap items-center gap-1.5">
+                    <span>—</span>
+                    <StatusBadge status="unverified" detail="rpc-error" />
+                  </span>
+                )}
               </div>
               <a
                 href={explorerContractUrl(TESTNET_CONFIG.blend_v2_pool)}
@@ -601,13 +617,16 @@ export function ConsoleClient({
                       {snapshot ? (
                         `${Number(snapshot.policy.maxCycleSpend).toLocaleString("en-US")} units`
                       ) : (
-                        <span className="text-rejected text-sm">rpc-error</span>
+                        <span className="inline-flex flex-wrap items-center gap-1.5">
+                          <span>—</span>
+                          <StatusBadge status="unverified" detail="rpc-error" />
+                        </span>
                       )}
                     </div>
                     <div className="provenance">
                       {snapshot
                         ? `cached ${Number(snapshot.policy.cachedCycleSpend).toLocaleString("en-US")} · remaining ${Number(snapshot.policy.remainingBudget).toLocaleString("en-US")}`
-                        : "unverified"}
+                        : "unverified · rpc-error"}
                     </div>
                   </div>
                   <div className="rounded-sm border border-hairline bg-paper p-3">
@@ -616,7 +635,10 @@ export function ConsoleClient({
                       {snapshot ? (
                         `${snapshot.policy.cycleLedgers.toLocaleString("en-US")} ledgers (≈ 24h)`
                       ) : (
-                        <span className="text-rejected text-sm">rpc-error</span>
+                        <span className="inline-flex flex-wrap items-center gap-1.5">
+                          <span>—</span>
+                          <StatusBadge status="unverified" detail="rpc-error" />
+                        </span>
                       )}
                     </div>
                     <div className="provenance">rolling cycle window</div>

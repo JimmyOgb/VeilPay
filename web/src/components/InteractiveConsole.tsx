@@ -544,7 +544,7 @@ export function InteractiveConsole() {
                 <div className="p-3 space-y-1">
                   <div className="eyebrow">Wallet Balance</div>
                   <div
-                    className="font-mono text-base font-semibold text-ink tnum"
+                    className="font-mono text-base font-semibold text-ink tabular-nums tnum"
                     data-testid="wallet-balance"
                   >
                     {balances ? (
@@ -552,10 +552,13 @@ export function InteractiveConsole() {
                         <SsrNumber value={stroopsToXlmNumber(balances.walletStroops)} format={XLM4} />{" "}
                         <span className="text-xs font-normal text-ink-muted">XLM</span>
                       </>
-                    ) : (
-                      <span className="text-rejected text-sm">
-                        {balanceError ? "rpc-error" : "—"}
+                    ) : balanceError ? (
+                      <span className="inline-flex flex-wrap items-center gap-1.5">
+                        <span>—</span>
+                        <StatusBadge status="unverified" detail="rpc-error" />
                       </span>
+                    ) : (
+                      <span>—</span>
                     )}
                   </div>
                   <div className="provenance">live · XLM SAC balance()</div>
@@ -563,7 +566,7 @@ export function InteractiveConsole() {
                 <div className="p-3 space-y-1">
                   <div className="eyebrow text-verified">Your Vault Deposits</div>
                   <div
-                    className="font-mono text-base font-semibold text-verified tnum"
+                    className="font-mono text-base font-semibold text-verified tabular-nums tnum"
                     data-testid="my-vault-deposits"
                   >
                     {balances ? (
@@ -574,10 +577,13 @@ export function InteractiveConsole() {
                         />{" "}
                         <span className="text-xs font-normal text-verified/80">XLM</span>
                       </>
-                    ) : (
-                      <span className="text-rejected text-sm">
-                        {balanceError ? "rpc-error" : "—"}
+                    ) : balanceError ? (
+                      <span className="inline-flex flex-wrap items-center gap-1.5 text-ink">
+                        <span>—</span>
+                        <StatusBadge status="unverified" detail="rpc-error" />
                       </span>
+                    ) : (
+                      <span className="text-ink">—</span>
                     )}
                   </div>
                   <div className="provenance">
@@ -588,7 +594,7 @@ export function InteractiveConsole() {
                 </div>
                 <div className="p-3 space-y-1 col-span-2 sm:col-span-1">
                   <div className="eyebrow">Vault total_deposited</div>
-                  <div className="font-mono text-base font-semibold text-ink tnum">
+                  <div className="font-mono text-base font-semibold text-ink tabular-nums tnum">
                     {balances ? (
                       <>
                         <SsrNumber
@@ -597,10 +603,13 @@ export function InteractiveConsole() {
                         />{" "}
                         <span className="text-xs font-normal text-ink-muted">XLM</span>
                       </>
-                    ) : (
-                      <span className="text-rejected text-sm">
-                        {balanceError ? "rpc-error" : "—"}
+                    ) : balanceError ? (
+                      <span className="inline-flex flex-wrap items-center gap-1.5">
+                        <span>—</span>
+                        <StatusBadge status="unverified" detail="rpc-error" />
                       </span>
+                    ) : (
+                      <span>—</span>
                     )}
                   </div>
                   <div className="provenance">

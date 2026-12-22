@@ -539,7 +539,7 @@ export function ProofClient({
               BN254 UltraHonk Simulation + 4 Live Guardrail Audits
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-3 font-mono text-[11px] text-ink-muted tnum">
+          <div className="flex flex-wrap items-center gap-3 font-mono text-[11px] text-ink-muted tabular-nums tnum">
             <span>
               Proof:{" "}
               <strong className="text-ink">
@@ -549,9 +549,16 @@ export function ProofClient({
             <span className="text-hairline-strong">·</span>
             <span>
               VK:{" "}
-              <strong className="text-ink">
-                {snapshot ? `${snapshot.vkLen} B` : "—"}
-              </strong>
+              {snapshot && snapshot.vkLen > 0 ? (
+                <strong className="text-ink tabular-nums tnum">
+                  {snapshot.vkLen.toLocaleString("en-US")} B
+                </strong>
+              ) : (
+                <span className="inline-flex items-center gap-1.5">
+                  <strong className="text-ink">—</strong>
+                  <StatusBadge status="unverified" detail="rpc-error" />
+                </span>
+              )}
             </span>
             {verifyResult ? (
               <>

@@ -1,6 +1,7 @@
 "use client";
 
 import { SsrNumber } from "@/components/SsrNumber";
+import { StatusBadge } from "@/components/StatusBadge";
 import { ExternalLink } from "lucide-react";
 import {
   STROOPS_PER_XLM,
@@ -13,7 +14,12 @@ import type { LiveSystemSnapshot } from "@/lib/soroban";
 
 function stroopsToFloat(stroops: string | undefined): number | null {
   if (!stroops) return null;
-  return Number(BigInt(stroops)) / STROOPS_PER_XLM;
+  try {
+    const val = Number(BigInt(stroops)) / STROOPS_PER_XLM;
+    return Number.isFinite(val) ? val : null;
+  } catch {
+    return null;
+  }
 }
 
 export function BlendYieldCard({
@@ -27,10 +33,9 @@ export function BlendYieldCard({
   const principalXlm = stroopsToFloat(
     blend?.suppliedPrincipalStroops ?? snapshot?.vault.deployedPrincipal
   );
-  const redeemableXlm = stroopsToFloat(
-    blend?.currentRedeemableStroops ?? snapshot?.vault.deployedPrincipal
-  );
-  const accruedXlm = stroopsToFloat(blend?.accruedYieldStroops ?? "0");
+  const redeemableXlm = stroopsToFloat(blend?.currentRedeemableStroops);
+  const accruedXlm = stroopsToFloat(blend?.accruedYieldStroops);
+  const hasRpcError = Boolean(error) || !snapshot;
 
   return (
     <div className="rounded-md border border-hairline bg-paper-raised p-4 sm:p-5 space-y-3">
@@ -50,7 +55,7 @@ export function BlendYieldCard({
       <div className="grid sm:grid-cols-3 gap-3">
         <div className="rounded-sm border border-hairline bg-paper p-3 space-y-1">
           <div className="eyebrow">Supplied Principal</div>
-          <div className="font-mono text-base sm:text-lg font-semibold text-ink tnum">
+          <div className="font-mono text-base sm:text-lg font-semibold text-ink tabular-nums tnum">
             {principalXlm !== null ? (
               <>
                 <SsrNumber
@@ -59,20 +64,21 @@ export function BlendYieldCard({
                 />{" "}
                 <span className="text-xs font-normal text-ink-muted">XLM</span>
               </>
-            ) : error ? (
-              <span className="text-rejected text-sm">unverified</span>
             ) : (
-              "—"
+              <span className="inline-flex flex-wrap items-center gap-1.5">
+                <span>—</span>
+                <StatusBadge status="unverified" detail="rpc-error" />
+              </span>
             )}
           </div>
           <div className="provenance">
-            {snapshot ? formatRawStroops(snapshot.vault.deployedPrincipal) : "rpc unavailable"}
+            {snapshot ? formatRawStroops(snapshot.vault.deployedPrincipal) : "unverified · rpc-error"}
           </div>
         </div>
 
         <div className="rounded-sm border border-hairline bg-paper p-3 space-y-1">
           <div className="eyebrow">Current Redeemable</div>
-          <div className="font-mono text-base sm:text-lg font-semibold text-ink tnum">
+          <div className="font-mono text-base sm:text-lg font-semibold text-ink tabular-nums tnum">
             {redeemableXlm !== null ? (
               <>
                 <SsrNumber
@@ -81,20 +87,25 @@ export function BlendYieldCard({
                 />{" "}
                 <span className="text-xs font-normal text-ink-muted">XLM</span>
               </>
-            ) : error ? (
-              <span className="text-rejected text-sm">unverified</span>
             ) : (
-              "—"
+              <span className="inline-flex flex-wrap items-center gap-1.5">
+                <span>—</span>
+                <StatusBadge status="unverified" detail="rpc-error" />
+              </span>
             )}
           </div>
           <div className="provenance">
-            {blend ? `${Number(blend.bTokens).toLocaleString()} bTokens · b_rate` : "live Blend v2"}
+            {blend
+              ? `${Number(blend.bTokens).toLocaleString("en-US")} bTokens · b_rate`
+              : hasRpcError
+                ? "unverified · rpc-error"
+                : "unverified · blend rpc unavailable"}
           </div>
         </div>
 
         <div className="rounded-sm border border-verified/30 bg-verified-tint/40 p-3 space-y-1">
           <div className="eyebrow text-verified">Accrued Yield (Live Delta)</div>
-          <div className="font-mono text-base sm:text-lg font-semibold text-verified tnum">
+          <div className="font-mono text-base sm:text-lg font-semibold text-verified tabular-nums tnum">
             {accruedXlm !== null ? (
               <>
                 +
@@ -104,16 +115,19 @@ export function BlendYieldCard({
                 />{" "}
                 <span className="text-xs font-normal text-verified/80">XLM</span>
               </>
-            ) : error ? (
-              <span className="text-rejected text-sm">unverified</span>
             ) : (
-              "—"
+              <span className="inline-flex flex-wrap items-center gap-1.5 text-ink">
+                <span>—</span>
+                <StatusBadge status="unverified" detail="rpc-error" />
+              </span>
             )}
           </div>
           <div className="provenance">
             {blend
               ? `b_rate ${blend.bRate} · util ${blend.utilizationPct.toFixed(1)}%`
-              : "live · get_reserve + get_positions"}
+              : hasRpcError
+                ? "unverified · rpc-error"
+                : "unverified · blend rpc unavailable"}
           </div>
         </div>
       </div>

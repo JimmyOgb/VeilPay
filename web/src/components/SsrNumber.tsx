@@ -1,31 +1,26 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import NumberFlow, { type Format } from "@number-flow/react";
-
 interface SsrNumberProps {
-  value: number;
-  format?: Format;
+  value: number | null | undefined;
+  format?: Intl.NumberFormatOptions;
   className?: string;
 }
 
 /**
- * SSR-safe numeric display:
- * - Renders the exact formatted string in server-rendered HTML and on the first
- *   client hydration pass so raw curl/SSR HTML never shows blank digits.
- * - Upgrades to animated NumberFlow after mount for live RPC updates.
+ * SSR-safe, light-DOM numeric display:
+ * - Always renders plain formatted text inside a standard <span className="tabular-nums">
+ *   for both SSR HTML and client renders (never mounts a Shadow DOM custom element).
+ * - Guarantees raw HTML, initial paint, hydrated DOM textContent/innerText, and cold-load
+ *   snapshots never show blank digits or orphaned unit labels.
+ * - Fails closed to "—" if value is null, undefined, or non-finite.
  */
 export function SsrNumber({ value, format, className }: SsrNumberProps) {
-  const [mounted, setMounted] = useState(false);
+  const classes = className ? `tabular-nums tnum ${className}` : "tabular-nums tnum";
 
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  if (!mounted) {
-    const formatted = new Intl.NumberFormat("en-US", format).format(value);
-    return <span className={className ? `tnum ${className}` : "tnum"}>{formatted}</span>;
+  if (value === null || value === undefined || !Number.isFinite(value)) {
+    return <span className={classes}>—</span>;
   }
 
-  return <NumberFlow value={value} format={format} className={className} />;
+  const formatted = new Intl.NumberFormat("en-US", format).format(value);
+  return <span className={classes}>{formatted}</span>;
 }
