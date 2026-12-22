@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type {
+  ProverProgressStage,
+  ProverWorkerMessage,
   ProverWorkerRequest,
   ProverWorkerResponse,
 } from "@/workers/prover.worker";
@@ -30,6 +32,7 @@ import {
   DEMO_PERSONA,
   PHASE1_EVIDENCE,
   PHASE1_PROOF_FIXTURE,
+  PHASE9_INCOME_VERIFIER_V2_VERIFY_TX,
   STROOPS_PER_XLM,
   TESTNET_CONFIG,
   explorerAccountUrl,
@@ -99,11 +102,25 @@ export function ConsoleClient({
     String(DEMO_PERSONA.defaultThreshold)
   );
   const [proving, setProving] = useState(false);
+  const [provingStageText, setProvingStageText] = useState<string | null>(null);
+  const [provingElapsedSec, setProvingElapsedSec] = useState(0);
   const [proveError, setProveError] = useState<string | null>(null);
   const [generatedProof, setGeneratedProof] =
     useState<GeneratedProofState | null>(null);
   const proverWorkerRef = useRef<Worker | null>(null);
   const proverReqIdRef = useRef(0);
+
+  useEffect(() => {
+    if (!proving) {
+      setProvingElapsedSec(0);
+      return;
+    }
+    const startedAt = Date.now();
+    const interval = window.setInterval(() => {
+      setProvingElapsedSec(Math.floor((Date.now() - startedAt) / 1000));
+    }, 500);
+    return () => window.clearInterval(interval);
+  }, [proving]);
 
   useEffect(() => {
     return () => {
@@ -114,10 +131,28 @@ export function ConsoleClient({
     };
   }, []);
 
+  function formatProverStage(stage: ProverProgressStage, warm: boolean): string {
+    switch (stage) {
+      case "loading_circuit":
+        return "1/3 Loading compiled Noir circuit…";
+      case "executing_witness":
+        return "1/3 Loading circuit & verifying private witness…";
+      case "initializing_wasm_crs":
+        return warm
+          ? "2/3 Reusing warm browser WASM + CRS backend…"
+          : "2/3 Downloading Aztec CRS & initializing WASM (first run ~45–60s)…";
+      case "generating_proof":
+        return warm
+          ? "3/3 Generating 14,592 B UltraHonk proof locally (warm WASM)…"
+          : "3/3 Generating 14,592 B UltraHonk proof locally (first run downloads CRS once)…";
+    }
+  }
+
   function runBrowserWasmProver(
     amounts: number[],
     blindings: string[],
-    threshold: number
+    threshold: number,
+    onProgress?: (stage: ProverProgressStage, warm: boolean) => void
   ): Promise<ProverWorkerResponse> {
     return new Promise((resolve, reject) => {
       if (
@@ -150,8 +185,12 @@ export function ConsoleClient({
         reject(new Error("Browser WASM prover timed out after 90s"));
       }, 90_000);
 
-      const handleMessage = (ev: MessageEvent<ProverWorkerResponse>) => {
+      const handleMessage = (ev: MessageEvent<ProverWorkerMessage>) => {
         if (!ev.data || ev.data.id !== reqId) return;
+        if (ev.data.type === "progress") {
+          onProgress?.(ev.data.stage, ev.data.warm);
+          return;
+        }
         window.clearTimeout(timer);
         worker.removeEventListener("message", handleMessage);
         worker.removeEventListener("error", handleError);
@@ -207,6 +246,7 @@ export function ConsoleClient({
 
   async function handleGenerateProof() {
     setProving(true);
+    setProvingStageText("1/3 Loading circuit…");
     setProveError(null);
     setGeneratedProof(null);
     const thresholdNum = Number(thresholdInput);
@@ -218,7 +258,8 @@ export function ConsoleClient({
         const workerRes = await runBrowserWasmProver(
           DEMO_PERSONA.amounts,
           DEMO_PERSONA.blindings,
-          thresholdNum
+          thresholdNum,
+          (stage, warm) => setProvingStageText(formatProverStage(stage, warm))
         );
         if (workerRes.ok) {
           const next: GeneratedProofState = {
@@ -247,6 +288,7 @@ export function ConsoleClient({
 
       // 2. Automatic fallback: Serverless Node prover (POST /api/prove) only if WASM/Worker unavailable
       if (workerRuntimeError) {
+        setProvingStageText("Browser WASM unavailable — falling back to POST /api/prove…");
         const res = await fetch("/api/prove", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -291,6 +333,7 @@ export function ConsoleClient({
       setProveError(err instanceof Error ? err.message : String(err));
     } finally {
       setProving(false);
+      setProvingStageText(null);
     }
   }
 
@@ -862,12 +905,12 @@ export function ConsoleClient({
                   <strong>Periods 1–3</strong> feed the <span className="font-mono text-ink">N = 3</span>{" "}
                   ZK Proof of Income circuit (<span className="font-mono text-ink">2,400 + 2,400 + 2,600 ≥ 6,000</span>,{" "}
                   <a
-                    href={explorerTxUrl(PHASE1_EVIDENCE.transactions.step5_verify_income_zk)}
+                    href={explorerTxUrl(PHASE9_INCOME_VERIFIER_V2_VERIFY_TX)}
                     target="_blank"
                     rel="noreferrer"
                     className="font-mono underline hover:text-ink"
                   >
-                    tx 3fae4833…
+                    tx 6388b66e…
                   </a>
                   ); <strong>Period #4 (C3)</strong> is the live delegated{" "}
                   <span className="font-mono text-ink">EmployerSmartAccount</span> Rule #1 transfer.
@@ -1129,7 +1172,7 @@ export function ConsoleClient({
                   {proving ? (
                     <>
                       <RefreshCw className="h-4 w-4 animate-spin" />
-                      Synthesizing UltraHonk Proof…
+                      Proving Locally ({provingElapsedSec}s)…
                     </>
                   ) : (
                     <>
@@ -1138,6 +1181,18 @@ export function ConsoleClient({
                     </>
                   )}
                 </Button>
+
+                {proving && provingStageText && (
+                  <div
+                    data-testid="prover-stage-indicator"
+                    className="rounded-sm border border-hairline-strong bg-paper-raised px-3 py-2 font-mono text-[11px] text-ink-muted flex items-center justify-between gap-2 tnum"
+                  >
+                    <span className="truncate">{provingStageText}</span>
+                    <span className="shrink-0 text-ink font-semibold">
+                      {provingElapsedSec}s
+                    </span>
+                  </div>
+                )}
 
                 {proveError && (
                   <div className="rounded-sm border border-rejected/30 bg-rejected-tint p-3.5 text-xs text-rejected space-y-1.5">
