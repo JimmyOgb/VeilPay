@@ -10,7 +10,16 @@ import {
   xdr,
 } from "@stellar/stellar-sdk";
 import { NETWORK_PASSPHRASE, RPC_URL, STROOPS_PER_XLM, TESTNET_CONFIG } from "./config";
+import {
+  GRUMPKIN_G_HEX,
+  computeGrumpkinPedersenCommitment,
+  hexToUint8Array,
+  randomCanonicalFieldBytes,
+  uint8ArrayToHex,
+} from "./grumpkin";
 import { simulateReadOnly } from "./soroban";
+
+export { computeGrumpkinPedersenCommitment };
 
 /**
  * Interactive Mode (live Testnet write paths).
@@ -34,155 +43,6 @@ export const DEPOSIT_EVENT_WINDOW_LEDGERS = 2_000;
 export type InteractiveSigner =
   | { kind: "varial"; address: string }
   | { kind: "sandbox"; address: string; keypair: Keypair };
-
-// BN254 scalar field (= Grumpkin base field F_r)
-const GRUMPKIN_FR =
-  0x30644e72e131a029b85045b68181585d2833e84879b9709143e1f593f0000001n;
-
-// Exact OpenZeppelin stellar-confidential = "=0.8.0" Grumpkin generators (G, H)
-const GRUMPKIN_G = {
-  x: 0x083e7911d835097629f0067531fc15cafd79a89beecb39903f69572c636f4a5an,
-  y: 0x1a7f5efaad7f315c25a918f30cc8d7333fccab7ad7c90f14de81bcc528f9935dn,
-};
-const GRUMPKIN_H = {
-  x: 0x054aa86a73cb8a34525e5bbed6e43ba1198e860f5f3950268f71df4591bde402n,
-  y: 0x209dcfbf2cfb57f9f6046f44d71ac6faf87254afc7407c04eb621a6287cac126n,
-};
-const GRUMPKIN_G_HEX =
-  "083e7911d835097629f0067531fc15cafd79a89beecb39903f69572c636f4a5a" +
-  "1a7f5efaad7f315c25a918f30cc8d7333fccab7ad7c90f14de81bcc528f9935d";
-
-interface GrumpkinPoint {
-  x: bigint;
-  y: bigint;
-}
-
-function modFr(a: bigint): bigint {
-  const r = a % GRUMPKIN_FR;
-  return r >= 0n ? r : r + GRUMPKIN_FR;
-}
-
-function modPowFr(base: bigint, exp: bigint): bigint {
-  let result = 1n;
-  let b = modFr(base);
-  let e = exp;
-  while (e > 0n) {
-    if (e & 1n) result = modFr(result * b);
-    b = modFr(b * b);
-    e >>= 1n;
-  }
-  return result;
-}
-
-function modInvFr(a: bigint): bigint {
-  return modPowFr(a, GRUMPKIN_FR - 2n);
-}
-
-// Grumpkin curve: y^2 = x^3 - 17 over F_r
-function grumpkinAdd(
-  p1: GrumpkinPoint | null,
-  p2: GrumpkinPoint | null
-): GrumpkinPoint | null {
-  if (p1 === null) return p2;
-  if (p2 === null) return p1;
-  if (p1.x === p2.x) {
-    if (modFr(p1.y + p2.y) === 0n) return null;
-    const lam = modFr(3n * p1.x * p1.x * modInvFr(2n * p1.y));
-    const x3 = modFr(lam * lam - 2n * p1.x);
-    const y3 = modFr(lam * (p1.x - x3) - p1.y);
-    return { x: x3, y: y3 };
-  }
-  const lam = modFr((p2.y - p1.y) * modInvFr(p2.x - p1.x));
-  const x3 = modFr(lam * lam - p1.x - p2.x);
-  const y3 = modFr(lam * (p1.x - x3) - p1.y);
-  return { x: x3, y: y3 };
-}
-
-function grumpkinMul(p: GrumpkinPoint, scalar: bigint): GrumpkinPoint | null {
-  let acc: GrumpkinPoint | null = null;
-  let cur: GrumpkinPoint | null = p;
-  let k = scalar;
-  while (k > 0n) {
-    if (k & 1n) acc = grumpkinAdd(acc, cur);
-    cur = grumpkinAdd(cur, cur);
-    k >>= 1n;
-  }
-  return acc;
-}
-
-function randomCanonicalFieldBytes(): Uint8Array {
-  const buf = new Uint8Array(32);
-  globalThis.crypto.getRandomValues(buf);
-  buf[0] = 0; // Guaranteed < BN254 Fr modulus
-  if (buf.every((b) => b === 0)) buf[31] = 1;
-  return buf;
-}
-
-function bytesToBigInt(bytes: Uint8Array): bigint {
-  let acc = 0n;
-  for (const b of bytes) {
-    acc = (acc << 8n) | BigInt(b);
-  }
-  return acc;
-}
-
-function hexToUint8Array(hex: string): Uint8Array {
-  const clean = hex.startsWith("0x") ? hex.slice(2) : hex;
-  const out = new Uint8Array(clean.length / 2);
-  for (let i = 0; i < out.length; i++) {
-    out[i] = parseInt(clean.slice(i * 2, i * 2 + 2), 16);
-  }
-  return out;
-}
-
-function uint8ArrayToHex(input: unknown): string {
-  if (input instanceof Uint8Array) {
-    return Array.from(input)
-      .map((b) => b.toString(16).padStart(2, "0"))
-      .join("");
-  }
-  if (typeof Buffer !== "undefined" && Buffer.isBuffer(input)) {
-    return input.toString("hex");
-  }
-  if (typeof input === "string") return input;
-  return "";
-}
-
-/**
- * Computes a genuine Grumpkin Pedersen commitment `C = amount*G + blinding*H`
- * encoded as 64-byte big-endian `x || y` (matching `circuits/income_threshold`
- * and OpenZeppelin `stellar-confidential` v0.8.0).
- */
-export function computeGrumpkinPedersenCommitment(amount: bigint): {
-  commitmentHex64: string;
-  commitmentBytes64: Uint8Array;
-  blinding: bigint;
-} {
-  if (amount <= 0n) {
-    throw new Error("Commitment amount must be positive.");
-  }
-  const blinding = bytesToBigInt(randomCanonicalFieldBytes());
-  const p1 = grumpkinMul(GRUMPKIN_G, amount);
-  const p2 = grumpkinMul(GRUMPKIN_H, blinding);
-  const point = grumpkinAdd(p1, p2);
-  if (!point) {
-    throw new Error("Grumpkin Pedersen commitment evaluated to point at infinity.");
-  }
-  // Fail-closed curve equation check: y^2 == x^3 - 17 (mod F_r)
-  const lhs = modFr(point.y * point.y);
-  const rhs = modFr(point.x * point.x * point.x - 17n);
-  if (lhs !== rhs) {
-    throw new Error("Grumpkin curve invariant check failed.");
-  }
-  const commitmentHex64 =
-    point.x.toString(16).padStart(64, "0") +
-    point.y.toString(16).padStart(64, "0");
-  return {
-    commitmentHex64,
-    commitmentBytes64: hexToUint8Array(commitmentHex64),
-    blinding,
-  };
-}
 
 function scValMapSorted(entries: Array<[string, xdr.ScVal]>): xdr.ScVal {
   const sorted = [...entries].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));

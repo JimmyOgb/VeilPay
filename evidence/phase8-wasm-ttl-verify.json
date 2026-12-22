@@ -1,0 +1,101 @@
+{
+  "verified_at_utc": "2026-12-22T04:48:51.422Z",
+  "network": "testnet",
+  "rpc_url": "https://soroban-testnet.stellar.org",
+  "latest_ledger": 6378256,
+  "ledgers_per_day": 17280,
+  "all_clear_25_days": true,
+  "contracts": [
+    {
+      "name": "TreasuryVault",
+      "contract_id": "CAPR24OYSJDK7GCYIYLOYJ3BCLFDOA6NRDZEQHGXK4CATFKG2RLROGUD",
+      "wasm_hash": "7b6129bba328097c4b231d1dc6270cd658f2aa72d0d9723c8b1e62c8d4e0ad71",
+      "extend_code_tx": "e980578a638ebc40e629ef486e85ba64fc08278b0724afd7de6b83e485dff08a",
+      "instance_live_until_ledger": 6851878,
+      "instance_remaining_ledgers": 473622,
+      "instance_remaining_days": 27.41,
+      "code_live_until_ledger": 6896628,
+      "code_remaining_ledgers": 518372,
+      "code_remaining_days": 30,
+      "clears_25_days": true
+    },
+    {
+      "name": "PayrollToken",
+      "contract_id": "CBWXBEQTH3ZJXVU3F4NVZJKUJKSKYUDNMQ2OIE23KLCJ4ZCXVHPA3LBR",
+      "wasm_hash": "7d76eeea806de7c4480f41d974bd16b8fcea6dc1bc1a7def73aa774f541b199a",
+      "extend_code_tx": "deaac3b6d5feafb3784e481a6e64a8f59f8f60c8699bc77bf50e80b4f15a335b",
+      "instance_live_until_ledger": 6851879,
+      "instance_remaining_ledgers": 473623,
+      "instance_remaining_days": 27.41,
+      "code_live_until_ledger": 6896630,
+      "code_remaining_ledgers": 518374,
+      "code_remaining_days": 30,
+      "clears_25_days": true
+    },
+    {
+      "name": "PayrollPolicy",
+      "contract_id": "CBPPPF5H74TPYH67562DYMHWFMNYIE7PDWT2X74VGOORCC3CXQV2F2SF",
+      "wasm_hash": "876c0a8c690c28297884a19a8ebaa0255d0f0a509a9a2791d323ca7fdd3a68bf",
+      "extend_code_tx": "0971e438866a74836fe0b33ab50a0c65ee89f4b563ef6959d018e4350c1b8e00",
+      "instance_live_until_ledger": 6851880,
+      "instance_remaining_ledgers": 473624,
+      "instance_remaining_days": 27.41,
+      "code_live_until_ledger": 6896632,
+      "code_remaining_ledgers": 518376,
+      "code_remaining_days": 30,
+      "clears_25_days": true
+    },
+    {
+      "name": "IncomeVerifier",
+      "contract_id": "CBGGU7TZBYAEE6BLBWJGKU7GMNMJDNZOCCGKPQBOH7DU5A4V4FNSTAT5",
+      "wasm_hash": "ea5b0f6867ab12e9981adcc866c407aa097b6b60b549e0f878fece89e2488f63",
+      "extend_code_tx": "1657f55115505390e69e4d197e50d862ab27a0e3b391af2f625e1978c6b451bc",
+      "instance_live_until_ledger": 6851882,
+      "instance_remaining_ledgers": 473626,
+      "instance_remaining_days": 27.41,
+      "code_live_until_ledger": 6896634,
+      "code_remaining_ledgers": 518378,
+      "code_remaining_days": 30,
+      "clears_25_days": true
+    },
+    {
+      "name": "EmployerSmartAccount",
+      "contract_id": "CCOWUDXJVLNLCGEBDJVKTFH44XJ62SP5LOHOH36LJDY67TNK4QTU7O6N",
+      "wasm_hash": "a778648d57ea4b5bcce43b0edd3abd7950021051369ecff84c2968305c7d206d",
+      "extend_code_tx": "493552ec706cc327f00193120e8842def4f0c02a940fafdba12d4f9c43ff23f3",
+      "instance_live_until_ledger": 6851884,
+      "instance_remaining_ledgers": 473628,
+      "instance_remaining_days": 27.41,
+      "code_live_until_ledger": 6896636,
+      "code_remaining_ledgers": 518380,
+      "code_remaining_days": 30,
+      "clears_25_days": true
+    },
+    {
+      "name": "OzAuditor",
+      "contract_id": "CDKRKFGAOPBDF2RT27CEQP5QUYMT6G2MP466PZ573VYHHQDYQXMC7BAX",
+      "wasm_hash": "743d4a8cb8c96d0298f2cddc7763401d01930ae010f905d586ad403b32e3ff23",
+      "extend_code_tx": "067a46df930aeb876addde3016ce3a01f96b402f263a8be6abbed0256977e239",
+      "instance_live_until_ledger": 6851885,
+      "instance_remaining_ledgers": 473629,
+      "instance_remaining_days": 27.41,
+      "code_live_until_ledger": 6896638,
+      "code_remaining_ledgers": 518382,
+      "code_remaining_days": 30,
+      "clears_25_days": true
+    },
+    {
+      "name": "OzVerifier",
+      "contract_id": "CBD26QM3S5UQZO42RGRYEAC42OFSAIIOCBKY43NZJUTIWU3UYICC53MR",
+      "wasm_hash": "e2bda5d7ba4f59f1fb1d0d713666a16cfe9cf79e53edd05099358608dee363cd",
+      "extend_code_tx": "1a771b2a91ae821b089a9a206d15ab7c9634807b6b38885925dd3dca95749f9b",
+      "instance_live_until_ledger": 6851887,
+      "instance_remaining_ledgers": 473631,
+      "instance_remaining_days": 27.41,
+      "code_live_until_ledger": 6896641,
+      "code_remaining_ledgers": 518385,
+      "code_remaining_days": 30,
+      "clears_25_days": true
+    }
+  ]
+}

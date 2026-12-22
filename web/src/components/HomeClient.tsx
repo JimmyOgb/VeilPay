@@ -95,9 +95,9 @@ export function HomeClient({
     },
     {
       num: "02",
-      title: "Smart Account enforces rolling cycle caps & allowlists live",
+      title: "Smart Account enforces allowlists & rolling cycle caps live",
       summary:
-        "EmployerSmartAccount authorizes transfers via __check_auth -> PayrollPolicy::enforce (Rule #1 on PayrollToken and Rule #2 on XLM SAC), blocking over-cap and unlisted recipients.",
+        "EmployerSmartAccount authorizes transfers via __check_auth -> PayrollPolicy::enforce: Rule #1 enforces recipient allowlisting on encrypted PayrollToken::confidential_transfer (amounts stay hidden in Grumpkin Pedersen commitments), while Rule #2 enforces rolling cycle spend caps (10,000 units) on plaintext transfer/deposit calls.",
       proofLabel: "Live Enforce Tx",
       tx: "a152390874e268cbf09fac7f621e2e74dad54a029c816b3dc0c04411fd507a86",
       provenance: "evidence/phase4-audit-closure.json · Rule #1 confidential_transfer",
@@ -314,7 +314,7 @@ export function HomeClient({
           <div className="p-4 flex flex-col justify-between gap-2">
             <div className="eyebrow">Anchored Receipts</div>
             <div className="font-mono text-lg sm:text-xl font-semibold text-ink tabular-nums tnum">
-              {snapshot ? (
+              {snapshot && snapshot.employeePeriodCount !== null ? (
                 <>
                   <span className="tabular-nums tnum">
                     {snapshot.employeePeriodCount.toLocaleString("en-US")}
@@ -333,7 +333,7 @@ export function HomeClient({
               )}
             </div>
             <div className="provenance truncate">
-              {snapshot
+              {snapshot && snapshot.employeePeriodCount !== null
                 ? "live · PayrollToken · 3-period ZK window (1–3)"
                 : "unverified · rpc-error"}
             </div>
@@ -357,8 +357,8 @@ export function HomeClient({
           <div className="p-4 flex flex-col justify-between gap-2 col-span-2 sm:col-span-1">
             <div className="eyebrow">Contract Tests</div>
             <div className="font-mono text-lg sm:text-xl font-semibold text-ink tabular-nums tnum">
-              <span className="tabular-nums tnum">15</span>
-              <span className="text-ink-muted">/15</span>{" "}
+              <span className="tabular-nums tnum">21</span>
+              <span className="text-ink-muted">/21</span>{" "}
               <span className="text-xs font-normal text-ink-muted">tests</span>
             </div>
             <div className="provenance truncate">cargo test --workspace</div>

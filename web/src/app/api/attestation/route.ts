@@ -80,9 +80,13 @@ export async function GET(req: NextRequest) {
             threshold: Number(att.threshold),
             periods: att.periods,
             verified_at_ledger: att.verifiedAtLedger,
-            phase1_tx_url: explorerTxUrl(
-              PHASE1_EVIDENCE.transactions.step5_verify_income_zk
-            ),
+            phase1_tx_url:
+              recipient === DEMO_CONTRACTOR_ADDRESS &&
+              thresholdNum === DEMO_PERSONA.defaultThreshold
+                ? explorerTxUrl(
+                    PHASE1_EVIDENCE.transactions.step5_verify_income_zk
+                  )
+                : null,
           }
         : null,
       vk_bytes_len: snapshot.vkLen,

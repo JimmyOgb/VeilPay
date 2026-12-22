@@ -29,7 +29,7 @@ impl TestBlendPool {
             let token = TokenClient::new(&e, &req.address);
             if req.request_type == 0 {
                 // Supply: pull plain SEP-41 tokens from vault into pool
-                token.transfer(&from, &e.current_contract_address(), &req.amount);
+                token.transfer(&from, e.current_contract_address(), &req.amount);
             } else if req.request_type == 1 {
                 // Withdraw: return principal + 5% yield (pool is pre-funded with yield reserve)
                 let payout = req.amount + (req.amount / 20);
@@ -49,7 +49,7 @@ impl TestPayrollDepositReceiver {
     pub fn deposit(e: Env, from: Address, _to: Address, amount: i128) {
         from.require_auth();
         let asset: Address = e.storage().instance().get(&0u32).unwrap();
-        TokenClient::new(&e, &asset).transfer(&from, &e.current_contract_address(), &amount);
+        TokenClient::new(&e, &asset).transfer(&from, e.current_contract_address(), &amount);
     }
 
     pub fn set_asset(e: Env, asset: Address) {

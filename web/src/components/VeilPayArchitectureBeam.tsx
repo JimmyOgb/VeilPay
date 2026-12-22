@@ -51,11 +51,12 @@ export function VeilPayArchitectureBeam({
       ? "RPC error"
       : "—";
 
-  const receiptsLabel = snapshot
-    ? `${snapshot.employeePeriodCount} anchored (C0–C${Math.max(0, snapshot.employeePeriodCount - 1)})`
-    : error
-      ? "RPC error"
-      : "—";
+  const receiptsLabel =
+    snapshot && snapshot.employeePeriodCount !== null
+      ? `${snapshot.employeePeriodCount} anchored (C0–C${Math.max(0, snapshot.employeePeriodCount - 1)})`
+      : error || snapshot
+        ? "RPC error"
+        : "—";
 
   const attestationLabel = snapshot?.attestation
     ? `≥ ${Number(snapshot.attestation.threshold).toLocaleString()} · #${snapshot.attestation.verifiedAtLedger}`

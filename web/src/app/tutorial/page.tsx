@@ -19,7 +19,7 @@ export default function TutorialPage() {
       num: "01",
       time: "0:00 – 0:15",
       title: "Inspect live Stellar Testnet telemetry on /",
-      body: "Open the landing page to inspect live RPC reads directly from our deployed TreasuryVault (500 XLM deposited, 200 XLM earning yield in Blend Capital v2), PayrollToken (4 anchored receipts C0–C3; 3-period N = 3 ZK window for Periods 1–3, plus Period #4 via EmployerSmartAccount Rule #1), and IncomeVerifier (verified ≥ 6,000 attestation at Ledger #6332358).",
+      body: "Open the landing page to inspect live RPC reads directly from our deployed TreasuryVault (500+ XLM deposited, 200 XLM earning yield in Blend Capital v2), PayrollToken (4 anchored receipts C0–C3; 3-period N = 3 ZK window for Periods 1–3, plus Period #4 via EmployerSmartAccount Rule #1), and IncomeVerifier (verified ≥ 6,000 attestation at Ledger #6332358).",
       ctaLabel: "Open Overview",
       ctaHref: "/",
     },
@@ -65,8 +65,8 @@ export default function TutorialPage() {
     },
     {
       id: "cargo-test",
-      title: "Rust Unit & Adversarial Contract Tests (15/15)",
-      provenance: "contracts/workspace · cargo test",
+      title: "Rust Unit & Adversarial Contract Tests (21/21)",
+      provenance: "contracts/workspace + infra · cargo test",
       cmd: `cargo test --workspace`,
     },
     {

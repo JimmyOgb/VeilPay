@@ -25,13 +25,13 @@ Simulates `PayrollPolicy::can_execute(smart_account, 1, recipient, amount)` live
 
 ```bash
 # Allowed contractor within rolling cycle cap (returns allowed: true, status: "verified")
-curl -s "http://localhost:3000/api/policy-check?recipient=GDUVERX6GQQBYEOKXQK2ZKWX36AJ3FXVRYY35INZIREZUJWGCTLWIA6S&amount=2400"
+curl -s "https://veilpay-dusky.vercel.app/api/policy-check?recipient=GDUVERX6GQQBYEOKXQK2ZKWX36AJ3FXVRYY35INZIREZUJWGCTLWIA6S&amount=2400"
 
 # Over-cap attempt (returns allowed: false, status: "failed")
-curl -s "http://localhost:3000/api/policy-check?recipient=GDUVERX6GQQBYEOKXQK2ZKWX36AJ3FXVRYY35INZIREZUJWGCTLWIA6S&amount=50000"
+curl -s "https://veilpay-dusky.vercel.app/api/policy-check?recipient=GDUVERX6GQQBYEOKXQK2ZKWX36AJ3FXVRYY35INZIREZUJWGCTLWIA6S&amount=50000"
 
 # Unlisted attacker (returns allowed: false, status: "failed")
-curl -s "http://localhost:3000/api/policy-check?recipient=GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF&amount=100"
+curl -s "https://veilpay-dusky.vercel.app/api/policy-check?recipient=GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF&amount=100"
 ```
 
 ## 2. Check On-Chain ZK Income Attestation (`GET /api/attestation`)
@@ -40,10 +40,10 @@ Reads `IncomeVerifier::get_attestation(recipient, threshold)` and the anchored `
 
 ```bash
 # Verified attestation (returns status: "verified", verified_at_ledger, anchored_commitments[])
-curl -s "http://localhost:3000/api/attestation?recipient=GDUVERX6GQQBYEOKXQK2ZKWX36AJ3FXVRYY35INZIREZUJWGCTLWIA6S&threshold=6000"
+curl -s "https://veilpay-dusky.vercel.app/api/attestation?recipient=GDUVERX6GQQBYEOKXQK2ZKWX36AJ3FXVRYY35INZIREZUJWGCTLWIA6S&threshold=6000"
 
 # Unverified threshold (returns status: "unverified", attestation: null)
-curl -s "http://localhost:3000/api/attestation?recipient=GDUVERX6GQQBYEOKXQK2ZKWX36AJ3FXVRYY35INZIREZUJWGCTLWIA6S&threshold=8000"
+curl -s "https://veilpay-dusky.vercel.app/api/attestation?recipient=GDUVERX6GQQBYEOKXQK2ZKWX36AJ3FXVRYY35INZIREZUJWGCTLWIA6S&threshold=8000"
 ```
 
 ## Fail-Closed Guarantees

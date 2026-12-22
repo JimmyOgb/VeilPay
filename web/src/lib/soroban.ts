@@ -138,8 +138,8 @@ export interface LiveSystemSnapshot {
   latestLedger: number;
   vault: VaultTelemetry;
   blendPosition: BlendPositionTelemetry | null;
-  policy: PolicyState;
-  employeePeriodCount: number;
+  policy: PolicyState | null;
+  employeePeriodCount: number | null;
   receipts: OnChainReceipt[];
   attestation: OnChainAttestation | null;
   vkLen: number;
@@ -269,12 +269,13 @@ export async function fetchLiveSystemSnapshot(
     );
   }
 
-  const periodCount = periodCountRes.ok && typeof periodCountRes.value === "number"
-    ? periodCountRes.value
-    : 0;
+  const periodCount: number | null =
+    periodCountRes.ok && typeof periodCountRes.value === "number"
+      ? periodCountRes.value
+      : null;
 
   const receiptCalls = [];
-  const cap = Math.min(periodCount, 10);
+  const cap = periodCount !== null ? Math.min(periodCount, 10) : 0;
   for (let p = 1; p <= cap; p++) {
     receiptCalls.push(
       simulateReadOnly<{
@@ -310,6 +311,17 @@ export async function fetchLiveSystemSnapshot(
     0;
 
   const policyRaw = policyRes.ok ? policyRes.value : undefined;
+  const policy: PolicyState | null =
+    policyRaw && remainingRes.ok && remainingRes.value !== undefined
+      ? {
+          maxCycleSpend: policyRaw.max_cycle_spend.toString(),
+          cycleLedgers: Number(policyRaw.cycle_ledgers),
+          allowedRecipients: policyRaw.allowed_recipients,
+          cachedCycleSpend: policyRaw.cached_cycle_spend.toString(),
+          remainingBudget: remainingRes.value.toString(),
+          historyCount: policyRaw.spending_history.length,
+        }
+      : null;
   const deployedPrincipalBig = deployedRes.value ?? 0n;
 
   let blendPosition: BlendPositionTelemetry | null = null;
@@ -354,16 +366,7 @@ export async function fetchLiveSystemSnapshot(
       latestLedger,
     },
     blendPosition,
-    policy: {
-      maxCycleSpend: policyRaw ? policyRaw.max_cycle_spend.toString() : "0",
-      cycleLedgers: policyRaw ? Number(policyRaw.cycle_ledgers) : 0,
-      allowedRecipients: policyRaw ? policyRaw.allowed_recipients : [],
-      cachedCycleSpend: policyRaw ? policyRaw.cached_cycle_spend.toString() : "0",
-      remainingBudget: remainingRes.ok && remainingRes.value !== undefined
-        ? remainingRes.value.toString()
-        : "0",
-      historyCount: policyRaw ? policyRaw.spending_history.length : 0,
-    },
+    policy,
     employeePeriodCount: periodCount,
     receipts,
     attestation:

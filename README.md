@@ -46,7 +46,7 @@ Open `http://localhost:3000`.
 ### Optional: Run Contract Tests & Query Live Verification APIs
 
 ```bash
-# Run all 15 Rust unit & adversarial smart-contract tests (15 passed, 0 failed)
+# Run all 21 Rust unit & adversarial smart-contract tests (21 passed, 0 failed)
 cargo test --workspace
 
 # Query live fail-closed JSON endpoints (documented in SKILL.md)
@@ -97,7 +97,7 @@ flowchart LR
 | Stellar Primitive | Load-Bearing Role | What Breaks If Removed | Repo Location |
 | :--- | :--- | :--- | :--- |
 | **Blend Capital v2** | Supplies idle SEP-41 treasury float into the live Blend v2 pool until payday. | Treasury cash earns 0% and the yield-share model disappears. | [`contracts/treasury-vault/src/yield_adapter.rs`](contracts/treasury-vault/src/yield_adapter.rs) |
-| **OpenZeppelin v0.8.0 Smart Accounts & Policies** | Enforces rolling cycle spend caps and explicit recipient allowlists via `__check_auth` → `PayrollPolicy::enforce`. | A compromised payroll runner can drain the vault to an arbitrary address. | [`contracts/payroll-policy/src/lib.rs`](contracts/payroll-policy/src/lib.rs), [`infra/oz-smart-account/src/lib.rs`](infra/oz-smart-account/src/lib.rs) |
+| **OpenZeppelin v0.8.0 Smart Accounts & Policies** | Enforces explicit recipient allowlisting on encrypted `PayrollToken::confidential_transfer` (Rule #1, where amounts stay hidden in Grumpkin Pedersen commitments) and rolling cycle spend caps (`10,000 units`) on plaintext `transfer`/`deposit` calls (Rule #2) via `__check_auth` → `PayrollPolicy::enforce`. | A compromised payroll runner can drain the vault to an arbitrary address. | [`contracts/payroll-policy/src/lib.rs`](contracts/payroll-policy/src/lib.rs), [`infra/oz-smart-account/src/lib.rs`](infra/oz-smart-account/src/lib.rs) |
 | **OpenZeppelin v0.8.0 Confidential Tokens** | Encrypts transfer amounts and writes immutable 64-byte Grumpkin Pedersen receipts (`C0`–`C3`) inside `PayrollHooks::on_transfer`. | Salaries leak publicly and `IncomeVerifier` has no on-chain receipts to anchor against. | [`contracts/payroll-token/src/lib.rs`](contracts/payroll-token/src/lib.rs) |
 | **Noir + Protocol 30 BN254 UltraHonk** | Verifies `sum(amounts[0..3]) >= threshold` natively on-chain via `ultrahonk_soroban_verifier v0.1.1`. | Workers revert to forgeable PDFs or expose exact paycheck history. | [`contracts/income-verifier/src/lib.rs`](contracts/income-verifier/src/lib.rs), [`circuits/income_threshold/src/main.nr`](circuits/income_threshold/src/main.nr) |
 
@@ -107,7 +107,7 @@ flowchart LR
 
 > **Units & Scaling:** `TreasuryVault` and Blend Capital v2 use Native XLM SAC (7 decimals; `1 XLM = 10,000,000` stroops). Confidential transfers (`2,400 / 2,400 / 2,600`), `PayrollPolicy` cap (`10,000`), and `IncomeVerifier` threshold (`6,000`) operate in raw integer payroll units (`1 unit = $1 USD-eq` in this demo).
 
-All 9 contracts are live on **Stellar Testnet** (`https://soroban-testnet.stellar.org`, committed in [`deployments/testnet.json`](deployments/testnet.json)). All 7 VeilPay and OpenZeppelin v0.8.0 instances were TTL-extended by `+518,400` ledgers (~30 days).
+All 9 contracts are live on **Stellar Testnet** (`https://soroban-testnet.stellar.org`, committed in [`deployments/testnet.json`](deployments/testnet.json)). All 7 VeilPay and OpenZeppelin v0.8.0 contract instances **and** WASM `ContractCode` entries were TTL-extended by `+518,400` ledgers (~30 days; verified in [`evidence/phase8-wasm-ttl-verify.json`](evidence/phase8-wasm-ttl-verify.json)).
 
 ### 9 Deployed Stellar Testnet Contracts
 
@@ -134,6 +134,7 @@ All 9 contracts are live on **Stellar Testnet** (`https://soroban-testnet.stella
 | Confidential Paydays (Periods 1–3: `2,400 / 2,400 / 2,600`) | `SUCCESS` (`C0`, `C1`, `C2` anchored) | [`d1851166`](https://stellar.expert/explorer/testnet/tx/d185116604b03fa6f5ca0cf04842cf40c9ec2ce5f61de3ae284872cf9c811ed5) · [`a7ec8c80`](https://stellar.expert/explorer/testnet/tx/a7ec8c80480eb9e0dbb01c70bf9d0af2ac077c12d2f04e50112e7507a5741559) · [`46177261`](https://stellar.expert/explorer/testnet/tx/461772616b4176b5db50aa083a2bad2fbedd2c2db3862d2e61b27f4c8d494d44) |
 | `IncomeVerifier::verify_income_proof` (`>= 6,000`, `14,592 B`) | `SUCCESS` (`#6332358`, Periods 1–3) | [`3fae4833...d76b1791`](https://stellar.expert/explorer/testnet/tx/3fae483323a82019366f667ae389bb8c7f2d46629c577d12d91d8e9cd76b1791) |
 | Interactive Mode Live Deposit (`10 XLM` Friendbot sandbox) | `SUCCESS` (`#6345831`, `0→10 XLM`) | [`7ae14198...3a496`](https://stellar.expert/explorer/testnet/tx/7ae1419891096d009f5422144c04b155e4a495df9fb66131ae6917e3bf03a496) ([`phase6-interactive-write-qa.log`](evidence/phase6-interactive-write-qa.log)) |
+| Interactive Mode Live Confidential Transfer (`2,400` units) | `SUCCESS` (Period `#1`, `0→1` receipt) | [`dda7363a...d8d92`](https://stellar.expert/explorer/testnet/tx/dda7363ae43a15d3c18a3fe14c675be55f2553896b733d43cad91185636d8d92) ([`phase7-prod-confidential-verify.log`](evidence/phase7-prod-confidential-verify.log)) |
 | Adversarial & Production QA (Desktop `1440×900` + Mobile `390×844`) | `0` failures (`#3604` / `false` / SSR) | [`phase2-qa-check.log`](evidence/phase2-qa-check.log) · [`phase2-vercel-prod-smoke.log`](evidence/phase2-vercel-prod-smoke.log) |
 
 ---
@@ -141,18 +142,20 @@ All 9 contracts are live on **Stellar Testnet** (`https://soroban-testnet.stella
 ## What Is Finished vs. Current Limitations
 
 ### What Is Finished & Live on Stellar Testnet
-- **4 Core Soroban Contracts + 3 OpenZeppelin v0.8.0 Support Contracts** deployed and verified on Stellar Testnet, covered by `15/15` passing Rust unit and adversarial tests (`cargo test --workspace`).
+- **4 Core Soroban Contracts + 3 OpenZeppelin v0.8.0 Support Contracts** deployed and verified on Stellar Testnet (both instances and WASM `ContractCode` TTL-extended ~30d), covered by `21/21` passing Rust unit and adversarial tests (`cargo test --workspace`) and `0` Clippy warnings.
 - **Live Blend Capital v2 Yield Integration** supplying idle `TreasuryVault` float and reading real-time redeemable balance and accrued yield directly from the Testnet Blend v2 pool.
-- **Live Delegated Smart Account Enforcement** (`EmployerSmartAccount::__check_auth → PayrollPolicy::enforce`) verified on-chain on both `PayrollToken::confidential_transfer` (Rule #1) and `XlmSac::transfer` (Rule #2).
+- **Live Delegated Smart Account Enforcement** (`EmployerSmartAccount::__check_auth → PayrollPolicy::enforce`) verified on-chain: recipient allowlisting on encrypted `PayrollToken::confidential_transfer` (Rule #1) and rolling cycle spend caps (`10,000 units`) + allowlisting on plaintext `XlmSac::transfer` (Rule #2).
 - **Live Serverless Noir UltraHonk Prover (`POST /api/prove`) & On-Chain BN254 Verifier (`/proof`)** with pre-populated SSR adversarial checks and fail-closed JSON APIs (`/api/policy-check`, `/api/attestation`).
-- **Interactive Testnet Write Console (`/app`)** supporting `@stellar/varial-sdk` and 1-click in-memory Friendbot accounts for live `TreasuryVault::deposit_float` writes and real-time `PayrollPolicy` checks.
+- **Interactive Testnet Write Console (`/app`)** supporting `@stellar/varial-sdk` and 1-click in-memory Friendbot accounts for live `TreasuryVault::deposit_float` writes, permissionless `PayrollToken::confidential_transfer` receipt anchoring, and real-time `PayrollPolicy` checks.
 
 ### Current Limitations & Testnet Boundaries
 1. **Non-ZK UltraHonk Flavor & Public Addresses:** `IncomeVerifier` (`ultrahonk_soroban_verifier v0.1.1`) verifies the non-ZK UltraHonk flavor (`@noir-lang/noir_js@1.0.0-beta.9` + `@aztec/bb.js@0.87.0`, `{ keccak: true }`). Amount confidentiality relies on Grumpkin Pedersen commitments and circuit design; sender and recipient Stellar addresses remain public on-chain.
 2. **Fixed `N = 3` Proof Window:** `circuits/income_threshold/src/main.nr` proves 3 pay periods (`Periods 1–3`) out of the `4` anchored on-chain receipts (`C0`–`C3`) to keep serverless proof generation around ~6–9 seconds.
 3. **Testnet Asset & Blend v2 Utilization:** `TreasuryVault` wraps Native XLM SAC for Friendbot reproducibility and active Blend v2 Testnet liquidity (SEP-41 asset-agnostic for USDC on Mainnet). Live accrued yield reflects Testnet borrow utilization.
 4. **Verifier Boundary:** `IncomeVerifier` executes zero-bypass BN254 verification; supporting Testnet `OzVerifier` sets `allow_unregistered_testnet: true` pending OpenZeppelin v0.8.0's confidential client prover SDK.
-5. **Phase 1 vs. Phase 4 Transfer Signers:** Periods 1–3 (`C0`–`C2`, anchored to the verified `>= 6,000` attestation) were settled from the employer G-account during Phase 1, while Period #4 (`C3`, `a1523908...`) was authorized directly by `EmployerSmartAccount` under Rule #1. Admin-scoped vault operations (`deploy_idle_to_yield`, `recall_from_yield`, `fund_payroll_account`) are not exposed to external signers on the shared demo vault.
+5. **Phase 1 vs. Phase 4 Transfer Signers & Rule Boundaries:** Periods 1–3 (`C0`–`C2`, anchored to the verified `>= 6,000` attestation) were settled from the employer G-account during Phase 1, while Period #4 (`C3`, `a1523908...`) was authorized directly by `EmployerSmartAccount` under Rule #1. On encrypted `confidential_transfer` (Rule #1), `PayrollPolicy` enforces recipient allowlisting (since amounts are hidden in Grumpkin commitments), while rolling cycle spend caps (`10,000 units`) enforce on plaintext `transfer`/`deposit` calls (Rule #2). Admin-scoped vault operations (`deploy_idle_to_yield`, `recall_from_yield`, `fund_payroll_account`) are not exposed to external signers on the shared demo vault.
+6. **Mainnet v2 — Employer KYB / Issuer-Registry Gating & Paycheck Timestamps:** On Testnet, `PayrollToken` is permissionless and `IncomeAttestation` records `(recipient, threshold, periods, verified_at_ledger)` without restricting receipts to KYB-verified employer issuers or storing per-receipt ledger timestamps. Adding an on-chain verified-employer registry and receipt freshness bounds on `IncomeAttestation` is scoped for Mainnet v2 so landlords/lenders can verify issuer provenance directly.
+7. **Mainnet v2 — Client-Side Browser WASM Proving & Employer Treasury Exits:** On Testnet, `POST /api/prove` synthesizes proofs on a serverless Node.js route for fast zero-setup evaluation, and `TreasuryVault` does not expose `withdraw_float`/`withdraw_yield` exit methods. Moving Noir/Barretenberg proving into client-side browser WASM (so plaintext salaries and blindings never leave the contractor's device) and adding admin `withdraw_float`/`withdraw_yield` hooks are scoped for Mainnet v2.
 
 ---
 

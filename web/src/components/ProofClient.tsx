@@ -461,7 +461,11 @@ export function ProofClient({
           </div>
           <div className="provenance">
             {snapshot?.attestation
-              ? `live · soroban-testnet.stellar.org · VK ${snapshot.vkLen} B · ${snapshot.employeePeriodCount} receipts anchored (C0–C${Math.max(0, snapshot.employeePeriodCount - 1)}) · N=3 ZK window (Periods 1–3)`
+              ? `live · soroban-testnet.stellar.org · VK ${snapshot.vkLen} B · ${
+                  snapshot.employeePeriodCount !== null
+                    ? `${snapshot.employeePeriodCount} receipts anchored (C0–C${Math.max(0, snapshot.employeePeriodCount - 1)})`
+                    : "receipt count rpc-error"
+                } · N=3 ZK window (Periods 1–3)`
               : "unverified · soroban-testnet.stellar.org"}
           </div>
           <div className="text-[11px] text-ink-muted pt-1 leading-relaxed">
@@ -689,7 +693,9 @@ export function ProofClient({
               <div className="inline-flex items-center gap-1.5 eyebrow">
                 <Lock className="h-3 w-3" />
                 Anchored in PayrollToken Storage ·{" "}
-                {snapshot ? `${snapshot.employeePeriodCount} Receipts (C0–C${Math.max(0, snapshot.employeePeriodCount - 1)})` : "4 Receipts (C0–C3)"}
+                {snapshot && snapshot.employeePeriodCount !== null
+                  ? `${snapshot.employeePeriodCount} Receipts (C0–C${Math.max(0, snapshot.employeePeriodCount - 1)})`
+                  : "rpc-error"}
               </div>
               <h2 className="text-sm font-semibold text-ink mt-1">
                 3-Period ZK Window (Periods 1–3, N = 3 Circuit)

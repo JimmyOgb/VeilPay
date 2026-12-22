@@ -67,3 +67,79 @@ impl ConfidentialVerifier for OzVerifier {
         e.storage().instance().get(&1u32).unwrap_or(false)
     }
 }
+
+#[cfg(test)]
+mod test {
+    extern crate std;
+
+    use soroban_sdk::{testutils::Address as _, Address, Bytes, Env};
+    use stellar_confidential::verifier::CircuitType;
+
+    use crate::{OzVerifier, OzVerifierClient};
+
+    const REAL_VK: &[u8] = include_bytes!("../../../circuits/income_threshold/target/vk");
+
+    #[test]
+    fn testnet_bypass_allows_unregistered_circuit_when_enabled() {
+        let e = Env::default();
+        let admin = Address::generate(&e);
+        let id = e.register(OzVerifier, (admin, true));
+        let client = OzVerifierClient::new(&e, &id);
+
+        assert!(client.verify_proof(&CircuitType::Transfer, &Bytes::new(&e), &Bytes::new(&e)));
+    }
+
+    #[test]
+    fn fail_closed_rejects_unregistered_circuit_when_disabled() {
+        let e = Env::default();
+        let admin = Address::generate(&e);
+        let id = e.register(OzVerifier, (admin, false));
+        let client = OzVerifierClient::new(&e, &id);
+
+        assert!(!client.verify_proof(&CircuitType::Transfer, &Bytes::new(&e), &Bytes::new(&e)));
+    }
+
+    #[test]
+    fn registered_vk_enforces_real_verification_and_rejects_forged_proof() {
+        let e = Env::default();
+        e.mock_all_auths();
+        e.cost_estimate().budget().reset_unlimited();
+
+        let admin = Address::generate(&e);
+        let id = e.register(OzVerifier, (admin.clone(), true));
+        let client = OzVerifierClient::new(&e, &id);
+
+        // Register a real BN254 UltraHonk VK as admin
+        client.register_verification_key(
+            &CircuitType::Transfer,
+            &Bytes::from_slice(&e, REAL_VK),
+            &admin,
+        );
+
+        // Once registered, allow_unregistered_testnet is bypassed and empty/forged proofs fail
+        let bad_result = client.try_verify_proof(
+            &CircuitType::Transfer,
+            &Bytes::new(&e),
+            &Bytes::new(&e),
+        );
+        assert!(matches!(bad_result, Ok(Ok(false)) | Err(_)));
+    }
+
+    #[test]
+    #[should_panic(expected = "unauthorized")]
+    fn unauthorized_operator_cannot_register_vk() {
+        let e = Env::default();
+        e.mock_all_auths();
+
+        let admin = Address::generate(&e);
+        let attacker = Address::generate(&e);
+        let id = e.register(OzVerifier, (admin, true));
+        let client = OzVerifierClient::new(&e, &id);
+
+        client.register_verification_key(
+            &CircuitType::Transfer,
+            &Bytes::from_slice(&e, REAL_VK),
+            &attacker,
+        );
+    }
+}

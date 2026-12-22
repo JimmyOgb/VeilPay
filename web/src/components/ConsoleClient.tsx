@@ -614,7 +614,7 @@ export function ConsoleClient({
                   <div className="rounded-sm border border-hairline bg-paper p-3">
                     <div className="eyebrow">Max Cycle Spend</div>
                     <div className="font-mono text-lg font-semibold text-ink mt-1 tabular-nums">
-                      {snapshot ? (
+                      {snapshot?.policy ? (
                         `${Number(snapshot.policy.maxCycleSpend).toLocaleString("en-US")} units`
                       ) : (
                         <span className="inline-flex flex-wrap items-center gap-1.5">
@@ -624,7 +624,7 @@ export function ConsoleClient({
                       )}
                     </div>
                     <div className="provenance">
-                      {snapshot
+                      {snapshot?.policy
                         ? `cached ${Number(snapshot.policy.cachedCycleSpend).toLocaleString("en-US")} · remaining ${Number(snapshot.policy.remainingBudget).toLocaleString("en-US")}`
                         : "unverified · rpc-error"}
                     </div>
@@ -632,7 +632,7 @@ export function ConsoleClient({
                   <div className="rounded-sm border border-hairline bg-paper p-3">
                     <div className="eyebrow">Rolling Window</div>
                     <div className="font-mono text-lg font-semibold text-ink mt-1 tabular-nums">
-                      {snapshot ? (
+                      {snapshot?.policy ? (
                         `${snapshot.policy.cycleLedgers.toLocaleString("en-US")} ledgers (≈ 24h)`
                       ) : (
                         <span className="inline-flex flex-wrap items-center gap-1.5">
@@ -648,12 +648,16 @@ export function ConsoleClient({
                 <div className="rounded-sm border border-hairline bg-paper p-3 space-y-2">
                   <div className="flex items-center justify-between text-xs">
                     <span className="text-ink-muted">Allowlisted Recipients</span>
-                    <StatusBadge
-                      status="verified"
-                      detail={`${snapshot?.policy.allowedRecipients.length ?? 0} active`}
-                    />
+                    {snapshot?.policy ? (
+                      <StatusBadge
+                        status="verified"
+                        detail={`${snapshot.policy.allowedRecipients.length} active`}
+                      />
+                    ) : (
+                      <StatusBadge status="unverified" detail="rpc-error" />
+                    )}
                   </div>
-                  {(snapshot?.policy.allowedRecipients ?? [DEMO_CONTRACTOR_ADDRESS]).map(
+                  {(snapshot?.policy?.allowedRecipients ?? [DEMO_CONTRACTOR_ADDRESS]).map(
                     (addr) => (
                       <div
                         key={addr}
@@ -728,7 +732,9 @@ export function ConsoleClient({
                 </CardTitle>
                 <CardDescription className="mt-1">
                   <strong>
-                    {snapshot ? `${snapshot.employeePeriodCount} receipts (C0–C${Math.max(0, snapshot.employeePeriodCount - 1)})` : "4 receipts (C0–C3)"}
+                    {snapshot && snapshot.employeePeriodCount !== null
+                      ? `${snapshot.employeePeriodCount} receipts (C0–C${Math.max(0, snapshot.employeePeriodCount - 1)})`
+                      : "—"}
                   </strong>{" "}
                   anchored on <span className="font-mono text-ink">PayrollToken</span> via{" "}
                   <span className="font-mono text-ink">PayrollHooks::on_transfer</span>.{" "}
@@ -746,7 +752,7 @@ export function ConsoleClient({
                   <span className="font-mono text-ink">EmployerSmartAccount</span> Rule #1 transfer.
                 </CardDescription>
               </div>
-              {snapshot ? (
+              {snapshot && snapshot.employeePeriodCount !== null ? (
                 <StatusBadge
                   status="verified"
                   detail={`${snapshot.employeePeriodCount} receipts anchored (C0–C${Math.max(0, snapshot.employeePeriodCount - 1)})`}
@@ -877,7 +883,10 @@ export function ConsoleClient({
                   <div>
                     <div className="text-sm font-semibold text-ink">
                       3-Period ZK Window (Periods 1–3 of{" "}
-                      {snapshot ? snapshot.employeePeriodCount : 4} Anchored Receipts)
+                      {snapshot && snapshot.employeePeriodCount !== null
+                        ? snapshot.employeePeriodCount
+                        : "—"}{" "}
+                      Anchored Receipts)
                     </div>
                     <div className="provenance">
                       live · PayrollToken::get_receipt ·{" "}
