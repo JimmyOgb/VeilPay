@@ -2,7 +2,15 @@
 
 **Pay remote teams privately on Stellar while idle payroll earns yield and let workers prove their income to landlords or lenders in one click without exposing their wallet.**
 
-[Live App](https://veilpay-dusky.vercel.app) · [Demo Video (YouTube)](https://youtu.be/-teMQWVtLTI) · [Live Verifier (`/proof`)](https://veilpay-dusky.vercel.app/proof) · [Interactive Console (`/app`)](https://veilpay-dusky.vercel.app/app) · [60-Second Guide (`/tutorial`)](https://veilpay-dusky.vercel.app/tutorial) · [MIT License](./LICENSE)
+[![Live App](https://img.shields.io/badge/Live_App-veilpay--dusky.vercel.app-15803D?style=for-the-badge)](https://veilpay-dusky.vercel.app) [![Interactive Console](https://img.shields.io/badge/Interactive_Console-Live_Writes-111110?style=for-the-badge)](https://veilpay-dusky.vercel.app/app?mode=interactive) [![Zero-Wallet Verifier](https://img.shields.io/badge/Verifier-%2Fproof-B45309?style=for-the-badge)](https://veilpay-dusky.vercel.app/proof) [![2-Minute Demo Video](https://img.shields.io/badge/Demo_Video-YouTube-DC2626?style=for-the-badge&logo=youtube&logoColor=white)](https://youtu.be/-teMQWVtLTI) [![License: MIT](https://img.shields.io/badge/License-MIT-57534E?style=for-the-badge)](./LICENSE)
+
+| Entry Point | URL | What You Can Inspect / Run Immediately |
+| :--- | :--- | :--- |
+| **Live App** | [`https://veilpay-dusky.vercel.app`](https://veilpay-dusky.vercel.app) | Live Stellar Testnet telemetry, 4 anchored receipts (`C0–C3`), and live Blend v2 yield |
+| **Interactive Testnet Console (Live Writes)** | [`https://veilpay-dusky.vercel.app/app?mode=interactive`](https://veilpay-dusky.vercel.app/app?mode=interactive) | Live `TreasuryVault::deposit_float` & permissionless `PayrollToken::confidential_transfer` (Varial or 1-click Friendbot) |
+| **Zero-Wallet Verifier & Audit** | [`https://veilpay-dusky.vercel.app/proof`](https://veilpay-dusky.vercel.app/proof) | Verify the 14,592 B UltraHonk proof on-chain & run 4 live adversarial checks |
+| **2-Minute Demo Video** | [`https://youtu.be/-teMQWVtLTI`](https://youtu.be/-teMQWVtLTI) | Full Stellar Testnet walkthrough |
+| **60-Second Guide & License** | [`https://veilpay-dusky.vercel.app/tutorial`](https://veilpay-dusky.vercel.app/tutorial) · [`MIT`](./LICENSE) | Step-by-step curl/CLI verification commands & open-source MIT license |
 
 **Who It Is For:**
 - **Global employers & startups** who want fast, low-cost Stellar payroll without broadcasting every salary on a public ledger or letting payroll cash sit idle.
