@@ -25,12 +25,12 @@ All contract IDs, transaction hashes, test outputs, and browser QA checks below 
 - `IncomeVerifier::verify_income_proof(..., threshold=8000)` → `HostError: Error(Contract, #3604)` (`InvalidProof`)
 
 ## 3. Rust Workspace Test Suite (`cargo test --workspace`)
-- **Current Total (Phase 9B, all 7 crates):** **27 passed, 0 failed** (`0` Clippy warnings via `cargo clippy --workspace --all-targets -- -D warnings`) + **4/4** Grumpkin curve TypeScript tests (`cd web && npm test`).
+- **Current Total (Phase 10, all 7 crates):** **28 passed, 0 failed** (`0` Clippy warnings via `cargo clippy --workspace --all-targets -- -D warnings`) + **4/4** Grumpkin curve TypeScript tests (`cd web && npm test`).
   - `income-verifier` (v2): **9 passed, 0 failed** (includes `#3605` wash self-transfer, `#3606` mixed employers, `#3607` unregistered employer, `#3608` unauthorized admin)
   - `payroll-policy`: **4 passed, 0 failed**
   - `treasury-vault`: **4 passed, 0 failed**
   - `oz-verifier`: **4 passed, 0 failed**
-  - `payroll-token`: **2 passed, 0 failed**
+  - `payroll-token`: **3 passed, 0 failed** (includes `exploit_regression_registered_withdraw_vk_blocks_empty_proof_drain`)
   - `oz-auditor`: **2 passed, 0 failed**
   - `oz-smart-account`: **2 passed, 0 failed**
 - *(Phase 1 baseline: 15 passed across the 4 core contracts prior to adding `infra/` and `IncomeVerifier v2` suites.)*
@@ -89,3 +89,14 @@ See [`evidence/phase2-qa-check.log`](evidence/phase2-qa-check.log) for raw obser
 - **Client-Side Browser WASM Prover (`web/src/workers/prover.worker.ts`) & Latest Production Deploy:**
   - Verified live on [`https://veilpay-dusky.vercel.app`](https://veilpay-dusky.vercel.app) (`next@15.5.31`): desktop (`1440×900`) and mobile (`390×844`) across all 5 routes returned HTTP `200`, `0px` horizontal overflow, `0` console errors, and `0` orphaned units.
   - `/app` synthesized the `14,592 B` UltraHonk proof **100% locally in Browser WASM** (`Proved Locally in Browser WASM — Zero Server Witness Exposure`, `0` `POST /api/prove` requests) and rejected `threshold = 8000` locally (`0` `POST /api/prove` requests).
+
+## 11. Phase 10 Security & Honesty Patch (`evidence/phase10-withdraw-lock.json`)
+- **Locked Live Testnet `OzVerifier` (`CBD26Q...53MR`) for `CircuitType::Withdraw` (`1`) ONLY:** Registered `circuits/income_threshold/fixtures/vk` (`1,760 B`) via [`d31adb75b2622d4d79520bc31048b609d10325c71247afc6c3422cbceae5acc9`](https://stellar.expert/explorer/testnet/tx/d31adb75b2622d4d79520bc31048b609d10325c71247afc6c3422cbceae5acc9) (ledger `#6426285`, `SUCCESS`), leaving `CircuitType::Transfer` (`2`) unregistered so Testnet Interactive Mode `confidential_transfer` stays functional.
+- **Extended `OzVerifier` Instance TTL (+518,400 ledgers / ~30d):** [`01110a5953531c5b6c6e6327ab5426bb6f41561fd5bb30a114d300c8c75e6c75`](https://stellar.expert/explorer/testnet/tx/01110a5953531c5b6c6e6327ab5426bb6f41561fd5bb30a114d300c8c75e6c75) (new `liveUntilLedgerSeq = 6944707`).
+- **Live On-Chain Verification (`simulateTransaction`, ledger `#6426302`–`#6426303`):**
+  - `OzVerifier::get_verification_key(Withdraw = 1)` → `1,760 B`
+  - `OzVerifier::get_verification_key(Transfer = 2)` → `HostError: Error(Contract, #3401)` (unregistered)
+  - `OzVerifier::verify_proof(Withdraw = 1, "", "")` → `false`
+  - `OzVerifier::verify_proof(Transfer = 2, "", "")` → `true`
+  - `PayrollToken::withdraw(deployer, deployer, 100, WithdrawData { proof: "" })` → `HostError: Error(Contract, #3506)` (`ConfidentialTokenError::InvalidProof`, empty-proof drain blocked on-chain).
+- **Exploit-Regression Test & UI Hardening:** Added `exploit_regression_registered_withdraw_vk_blocks_empty_proof_drain` in `contracts/payroll-token/src/test.rs` (`28/28` workspace tests passing), replaced hardcoded `"near-zero"` Blend utilization copy with live utilization %, removed automatic silent fallback to `POST /api/prove` in favor of explicit user opt-in, and aligned landing page / Interactive Mode / `HonestLimitationsCard` disclosures.

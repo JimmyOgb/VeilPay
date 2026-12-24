@@ -57,7 +57,8 @@ export default function RootLayout({
                 </span>
               </div>
               <div className="provenance">
-                Zero mocks · live RPC reads via soroban-testnet.stellar.org
+                Live Testnet contracts &amp; real BN254 UltraHonk income proofs · live RPC via
+                soroban-testnet.stellar.org
               </div>
             </div>
           </footer>

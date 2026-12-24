@@ -133,8 +133,9 @@ export function BlendYieldCard({
       </div>
 
       <p className="text-[11.5px] leading-relaxed text-ink-muted border-t border-hairline pt-2.5">
-        Live Blend Capital v2 Testnet pool — Testnet borrow utilization is near-zero, so accrued
-        yield stays minimal while the live supply/withdraw integration is active.
+        {blend
+          ? `Live Blend Capital v2 Testnet pool — current reserve borrow utilization is ${blend.utilizationPct.toFixed(1)}% (b_rate ${blend.bRate}); accrued yield updates live from on-chain pool reserves while the supply/withdraw integration is active.`
+          : "Live Blend Capital v2 Testnet pool — accrued yield reflects live on-chain reserve borrow utilization and b_rate when Soroban Testnet RPC is reachable."}
       </p>
     </div>
   );

@@ -1251,6 +1251,7 @@ dependencies = [
 name = "payroll-token"
 version = "0.1.0"
 dependencies = [
+ "oz-verifier",
  "soroban-sdk",
  "stellar-confidential",
  "stellar-contract-utils",

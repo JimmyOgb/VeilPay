@@ -27,7 +27,7 @@ export default function TutorialPage() {
       num: "02",
       time: "0:15 – 0:35",
       title: "Explore employer float & generate a real ZK proof on /app",
-      body: "Stay in Read-Only Live Testnet Explorer mode (zero wallet needed). Inspect the Blend v2 vault position and PayrollPolicy guardrails, then switch to the Contractor Private Inbox tab (Adaeze Okonkwo), keep threshold 6,000 (or try 7,400), and click 'Generate Real UltraHonk Proof' to run Noir + Barretenberg 0.87.0 locally in a browser WASM Web Worker (zero server witness exposure, with automatic POST /api/prove fallback).",
+      body: "Stay in Read-Only Live Testnet Explorer mode (zero wallet needed). Inspect the Blend v2 vault position and PayrollPolicy guardrails, then switch to the Contractor Private Inbox tab (Adaeze Okonkwo), keep threshold 6,000 (or try 7,400), and click 'Generate Real UltraHonk Proof' to run Noir + Barretenberg 0.87.0 locally in a browser WASM Web Worker (zero server witness exposure; explicit opt-in POST /api/prove fallback only if browser WASM fails).",
       ctaLabel: "Open Console",
       ctaHref: "/app",
     },
@@ -65,7 +65,7 @@ export default function TutorialPage() {
     },
     {
       id: "cargo-test",
-      title: "Rust Unit & Adversarial Contract Tests (27/27)",
+      title: "Rust Unit & Adversarial Contract Tests (28/28)",
       provenance: "contracts/workspace + infra · cargo test",
       cmd: `cargo test --workspace`,
     },

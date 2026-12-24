@@ -105,6 +105,8 @@ export function ConsoleClient({
   const [provingStageText, setProvingStageText] = useState<string | null>(null);
   const [provingElapsedSec, setProvingElapsedSec] = useState(0);
   const [proveError, setProveError] = useState<string | null>(null);
+  const [wasmFallbackNotice, setWasmFallbackNotice] = useState<string | null>(null);
+  const [fallbackThreshold, setFallbackThreshold] = useState<number | null>(null);
   const [generatedProof, setGeneratedProof] =
     useState<GeneratedProofState | null>(null);
   const proverWorkerRef = useRef<Worker | null>(null);
@@ -248,12 +250,14 @@ export function ConsoleClient({
     setProving(true);
     setProvingStageText("1/3 Loading circuit…");
     setProveError(null);
+    setWasmFallbackNotice(null);
+    setFallbackThreshold(null);
     setGeneratedProof(null);
     const thresholdNum = Number(thresholdInput);
 
+    // Primary & default path: Client-Side Browser WASM Web Worker (strictly zero server witness exposure).
+    // Never silently falls back to POST /api/prove; on runtime failure, surfaces an explicit opt-in button.
     const provePromise = (async () => {
-      // 1. Primary path: Client-Side Browser WASM Web Worker (zero server witness exposure)
-      let workerRuntimeError: string | null = null;
       try {
         const workerRes = await runBrowserWasmProver(
           DEMO_PERSONA.amounts,
@@ -275,60 +279,95 @@ export function ConsoleClient({
         }
         if (workerRes.isCircuitRejection) {
           // Genuine Noir constraint failure (e.g. threshold 8,000 > 7,400): fail closed immediately.
-          throw new Error(workerRes.error);
+          throw Object.assign(new Error(workerRes.error), { isCircuitRejection: true });
         }
-        workerRuntimeError = workerRes.error;
+        throw Object.assign(new Error(workerRes.error), { isWasmRuntimeError: true });
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
-        if (msg.startsWith("Noir / UltraHonk prover rejected witness:")) {
-          throw err;
+        if (
+          (err && typeof err === "object" && "isCircuitRejection" in err) ||
+          msg.startsWith("Noir / UltraHonk prover rejected witness:")
+        ) {
+          throw Object.assign(new Error(msg), { isCircuitRejection: true });
         }
-        workerRuntimeError = msg;
+        throw Object.assign(new Error(msg), { isWasmRuntimeError: true });
       }
-
-      // 2. Automatic fallback: Serverless Node prover (POST /api/prove) only if WASM/Worker unavailable
-      if (workerRuntimeError) {
-        setProvingStageText("Browser WASM unavailable — falling back to POST /api/prove…");
-        const res = await fetch("/api/prove", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            amounts: DEMO_PERSONA.amounts,
-            blindings: DEMO_PERSONA.blindings,
-            threshold: thresholdNum,
-          }),
-        });
-        const data = await res.json();
-        if (!res.ok || !data.ok) {
-          throw new Error(data.error || "Proof generation failed");
-        }
-        const next: GeneratedProofState = {
-          threshold: data.threshold,
-          proofHex: data.proofHex,
-          proofBytesLen: data.proofBytesLen,
-          commitmentsHex64: data.commitmentsHex64,
-          durationMs: data.durationMs,
-          executionMode: "serverless-fallback",
-        };
-        setGeneratedProof(next);
-        return next;
-      }
-
-      throw new Error("Proof generation failed");
     })();
 
     toast.promise(provePromise, {
       loading: `Synthesizing UltraHonk proof in browser WASM (threshold ≥ ${thresholdNum.toLocaleString()})…`,
       success: (data) =>
-        data.executionMode === "browser-wasm"
-          ? `Proved locally in Browser WASM in ${data.durationMs.toLocaleString()} ms (${data.proofBytesLen.toLocaleString()} B)`
-          : `UltraHonk proof generated via Serverless Fallback in ${data.durationMs.toLocaleString()} ms (${data.proofBytesLen.toLocaleString()} B)`,
-      error: (err) =>
-        `Circuit rejected witness: ${err instanceof Error ? err.message : String(err)}`,
+        `Proved locally in Browser WASM in ${data.durationMs.toLocaleString()} ms (${data.proofBytesLen.toLocaleString()} B)`,
+      error: (err) => {
+        const msg = err instanceof Error ? err.message : String(err);
+        if (err && typeof err === "object" && "isWasmRuntimeError" in err) {
+          return `Browser WASM proving failed (zero witness sent): ${msg}`;
+        }
+        return `Circuit rejected witness: ${msg}`;
+      },
     });
 
     try {
       await provePromise;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (err && typeof err === "object" && "isWasmRuntimeError" in err) {
+        setWasmFallbackNotice(msg);
+        setFallbackThreshold(thresholdNum);
+      } else {
+        setProveError(msg);
+      }
+    } finally {
+      setProving(false);
+      setProvingStageText(null);
+    }
+  }
+
+  async function handleOptInServerlessFallback() {
+    const thresholdNum = fallbackThreshold ?? Number(thresholdInput);
+    setProving(true);
+    setProvingStageText("User opted in — running serverless fallback (POST /api/prove)…");
+    setProveError(null);
+    setGeneratedProof(null);
+
+    const fallbackPromise = (async () => {
+      const res = await fetch("/api/prove", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          amounts: DEMO_PERSONA.amounts,
+          blindings: DEMO_PERSONA.blindings,
+          threshold: thresholdNum,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || "Serverless proof generation failed");
+      }
+      const next: GeneratedProofState = {
+        threshold: data.threshold,
+        proofHex: data.proofHex,
+        proofBytesLen: data.proofBytesLen,
+        commitmentsHex64: data.commitmentsHex64,
+        durationMs: data.durationMs,
+        executionMode: "serverless-fallback",
+      };
+      setGeneratedProof(next);
+      setWasmFallbackNotice(null);
+      setFallbackThreshold(null);
+      return next;
+    })();
+
+    toast.promise(fallbackPromise, {
+      loading: `Generating proof via opt-in Serverless Fallback (/api/prove, threshold ≥ ${thresholdNum.toLocaleString()})…`,
+      success: (data) =>
+        `UltraHonk proof generated via Opt-In Serverless Fallback in ${data.durationMs.toLocaleString()} ms (${data.proofBytesLen.toLocaleString()} B)`,
+      error: (err) =>
+        `Serverless fallback rejected witness: ${err instanceof Error ? err.message : String(err)}`,
+    });
+
+    try {
+      await fallbackPromise;
     } catch (err) {
       setProveError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -1194,6 +1233,42 @@ export function ConsoleClient({
                   </div>
                 )}
 
+                {wasmFallbackNotice && !proving && (
+                  <div
+                    data-testid="wasm-fallback-notice"
+                    className="rounded-sm border border-pending/35 bg-pending-tint/60 p-3.5 text-xs text-ink space-y-2.5"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 font-semibold text-pending">
+                        <AlertTriangle className="h-4 w-4 shrink-0" />
+                        Browser WASM Proving Failed — Zero Witness Sent
+                      </span>
+                      <StatusBadge status="unverified" detail="opt-in required" />
+                    </div>
+                    <p className="text-ink-muted leading-relaxed">
+                      Local in-browser WASM proving could not complete on this device (for
+                      example, a memory-constrained mobile browser or disabled WebAssembly).
+                      VeilPay does <strong className="text-ink">not</strong> send your private
+                      salary witness to a server automatically. You may explicitly opt in to the
+                      serverless fallback below:
+                    </p>
+                    <div className="font-mono text-[10.5px] text-ink-muted bg-paper-raised border border-hairline rounded-sm p-2 break-all">
+                      {wasmFallbackNotice}
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={handleOptInServerlessFallback}
+                      disabled={proving}
+                      data-testid="opt-in-serverless-fallback-btn"
+                      className="w-full border-pending/40 text-ink hover:bg-paper-raised"
+                    >
+                      Use Serverless Fallback (sends witness to /api/prove)
+                    </Button>
+                  </div>
+                )}
+
                 {proveError && (
                   <div className="rounded-sm border border-rejected/30 bg-rejected-tint p-3.5 text-xs text-rejected space-y-1.5">
                     <div className="flex items-center justify-between">
@@ -1230,7 +1305,7 @@ export function ConsoleClient({
                       <Lock className="h-3 w-3 shrink-0" />
                       {generatedProof.executionMode === "browser-wasm"
                         ? "Proved Locally in Browser WASM — Zero Server Witness Exposure"
-                        : "Serverless Fallback (POST /api/prove)"}
+                        : "Opt-In Serverless Fallback (POST /api/prove)"}
                     </div>
                     <div className="grid grid-cols-2 gap-2 font-mono text-[11px] text-ink tnum">
                       <div>
@@ -1255,8 +1330,9 @@ export function ConsoleClient({
                 )}
 
                 <div className="provenance">
-                  Browser WASM Web Worker (zero server witness exposure; POST /api/prove fallback) ·
-                  @noir-lang/noir_js@1.0.0-beta.9 · @aztec/bb.js@0.87.0
+                  Browser WASM Web Worker (zero server witness exposure; explicit opt-in POST
+                  /api/prove fallback only if WASM fails) · @noir-lang/noir_js@1.0.0-beta.9 ·
+                  @aztec/bb.js@0.87.0
                 </div>
               </div>
             </div>

@@ -37,7 +37,7 @@ No account setup or API keys are required. Pick any of the three live paths belo
 5. Check the inline **Live Policy Guardrail Check** to confirm Stellar blocks your new address from triggering employer payroll (`BLOCKED (not on employer allowlist)`).
 
 ### Path 3 — Generate a Fresh Private Income Proof Locally in Browser WASM (10 seconds)
-1. On [`/app`](https://veilpay-dusky.vercel.app/app) (**Read-Only Explorer → Contractor Private Inbox** for **Adaeze Okonkwo**), click **Generate Real UltraHonk Proof** to synthesize a fresh 14,592-byte proof **100% locally in a browser WASM Web Worker** (`Proved Locally in Browser WASM — Zero Server Witness Exposure`, with automatic `POST /api/prove` serverless fallback on constrained devices) and verify it against live Testnet RPC.
+1. On [`/app`](https://veilpay-dusky.vercel.app/app) (**Read-Only Explorer → Contractor Private Inbox** for **Adaeze Okonkwo**), click **Generate Real UltraHonk Proof** to synthesize a fresh 14,592-byte proof **100% locally in a browser WASM Web Worker** (`Proved Locally in Browser WASM — Zero Server Witness Exposure`, with an explicit opt-in `POST /api/prove` serverless fallback button only if browser WASM fails on constrained devices) and verify it against live Testnet RPC.
 
 ---
 
@@ -56,7 +56,7 @@ Open `http://localhost:3000`.
 ### Optional: Run Contract Tests & Query Live Verification APIs
 
 ```bash
-# Run all 27 Rust unit & adversarial smart-contract tests (27 passed, 0 failed)
+# Run all 28 Rust unit & adversarial smart-contract tests (28 passed, 0 failed)
 cargo test --workspace
 
 # Query live fail-closed JSON endpoints (documented in SKILL.md)
@@ -77,7 +77,7 @@ Three practical blockers keep global teams from running payroll on public blockc
 | :--- | :--- | :--- |
 | **Salary Privacy** | Exact amounts permanently visible to anyone. | Pay amounts stay encrypted on-chain; only tamper-proof receipts are stored. |
 | **Idle Payroll Cash** | 0% idle balance or 3–7% wire/FX fees. | Earns live on-chain lending yield until payday. |
-| **Spending Controls** | One compromised key can drain the entire balance. | Smart-account spending limits and contractor allowlists block bad transfers on-chain. |
+| **Spending Controls** | One compromised key can drain the entire balance. | Rule #1 enforces recipient allowlisting on encrypted `confidential_transfer`; Rule #2 enforces rolling 10,000-unit spend caps on plaintext flows. |
 | **Proof of Income** | Editable PDFs or exposing an entire wallet history. | One-click cryptographic income proof verified on-chain with zero wallet required. |
 
 ### Sustainable Business Model
@@ -101,7 +101,7 @@ flowchart LR
     Verifier --> AgentAPI["Agent APIs (/api/*, SKILL.md)"]
 ```
 
-- **Strict Layer Separation:** Smart contracts (`contracts/`, `infra/`) own funds, spending limits, encrypted balances, employer KYB registry, and BN254 proof verification; the browser WASM Web Worker (`web/src/workers/prover.worker.ts`, with `web/src/app/api/prove/` serverless fallback) synthesizes UltraHonk proofs from `circuits/` without holding employer or contractor signing keys; the Next.js frontend (`web/`) reads live Soroban Testnet RPC state on SSR and isolates interactive writes to user-controlled signers (`@stellar/varial-sdk` or in-memory Friendbot keys).
+- **Strict Layer Separation:** Smart contracts (`contracts/`, `infra/`) own funds, spending limits, encrypted balances, employer KYB registry, and BN254 proof verification; the browser WASM Web Worker (`web/src/workers/prover.worker.ts`, with explicit opt-in `web/src/app/api/prove/` serverless fallback only if browser WASM fails) synthesizes UltraHonk proofs from `circuits/` without holding employer or contractor signing keys; the Next.js frontend (`web/`) reads live Soroban Testnet RPC state on SSR and isolates interactive writes to user-controlled signers (`@stellar/varial-sdk` or in-memory Friendbot keys).
 - **Load-Bearing Design:** Every core Stellar primitive below is required for the mechanism to function:
 
 | Stellar Primitive | Load-Bearing Role | What Breaks If Removed | Repo Location |
@@ -143,6 +143,7 @@ All 9 contracts are live on **Stellar Testnet** (`https://soroban-testnet.stella
 | `EmployerSmartAccount` Rule #2 → `XlmSac::transfer` (`2,400`) | `SUCCESS` (`#6333473`, `spend=2,400`) | [`672bfa8e...dab6c5a7`](https://stellar.expert/explorer/testnet/tx/672bfa8ea1c2eaa1f811f97ffa1af42e1a03d9729be3e127b6060bd9dab6c5a7) ([`phase3-audit-live-tx.json`](evidence/phase3-audit-live-tx.json)) |
 | Confidential Paydays (Periods 1–3: `2,400 / 2,400 / 2,600`) | `SUCCESS` (`C0`, `C1`, `C2` anchored) | [`d1851166`](https://stellar.expert/explorer/testnet/tx/d185116604b03fa6f5ca0cf04842cf40c9ec2ce5f61de3ae284872cf9c811ed5) · [`a7ec8c80`](https://stellar.expert/explorer/testnet/tx/a7ec8c80480eb9e0dbb01c70bf9d0af2ac077c12d2f04e50112e7507a5741559) · [`46177261`](https://stellar.expert/explorer/testnet/tx/461772616b4176b5db50aa083a2bad2fbedd2c2db3862d2e61b27f4c8d494d44) |
 | `IncomeVerifier v2::verify_income_proof` (`>= 6,000`, `14,592 B`) | `SUCCESS` (`#6386100`, KYB `"Meridian Labs Global"`, latest receipt `#6332355`) | [`6388b66e...bc37a`](https://stellar.expert/explorer/testnet/tx/6388b66e3ccb91e22bedbcfdad6af6c160e60deb6192dab3ec6706c05bfbc37a) ([`phase9-income-verifier-v2.json`](evidence/phase9-income-verifier-v2.json)) |
+| `OzVerifier::register_verification_key` (`Withdraw = 1` locked) | `SUCCESS` (`#6426285`, blocks empty-proof `withdraw` with `#3506`) | [`d31adb75...ae5acc9`](https://stellar.expert/explorer/testnet/tx/d31adb75b2622d4d79520bc31048b609d10325c71247afc6c3422cbceae5acc9) ([`phase10-withdraw-lock.json`](evidence/phase10-withdraw-lock.json)) |
 | Interactive Mode Live Deposit (`10 XLM` Friendbot sandbox) | `SUCCESS` (`#6345831`, `0→10 XLM`) | [`7ae14198...3a496`](https://stellar.expert/explorer/testnet/tx/7ae1419891096d009f5422144c04b155e4a495df9fb66131ae6917e3bf03a496) ([`phase6-interactive-write-qa.log`](evidence/phase6-interactive-write-qa.log)) |
 | Interactive Mode Live Confidential Transfer (`2,400` units) | `SUCCESS` (Period `#1`, `0→1` receipt) | [`dda7363a...d8d92`](https://stellar.expert/explorer/testnet/tx/dda7363ae43a15d3c18a3fe14c675be55f2553896b733d43cad91185636d8d92) ([`phase7-prod-confidential-verify.log`](evidence/phase7-prod-confidential-verify.log)) |
 | Adversarial & Production QA (Desktop `1440×900` + Mobile `390×844`) | `0` failures (`#3604` / `false` / SSR) | [`phase2-qa-check.log`](evidence/phase2-qa-check.log) · [`phase2-vercel-prod-smoke.log`](evidence/phase2-vercel-prod-smoke.log) |
@@ -152,19 +153,21 @@ All 9 contracts are live on **Stellar Testnet** (`https://soroban-testnet.stella
 ## What Is Finished vs. Current Limitations
 
 ### What Is Finished & Live on Stellar Testnet
-- **4 Core Soroban Contracts + 3 OpenZeppelin v0.8.0 Support Contracts** deployed and verified on Stellar Testnet (both instances and WASM `ContractCode` TTL-extended ~30d), covered by `27/27` passing Rust unit and adversarial tests (`cargo test --workspace`), `4/4` Grumpkin curve unit tests (`npm test`), and `0` Clippy warnings.
+- **Live Testnet Contracts & Real BN254 UltraHonk Income Proofs:** **4 Core Soroban Contracts + 3 OpenZeppelin v0.8.0 Support Contracts** deployed and verified on Stellar Testnet (both instances and WASM `ContractCode` TTL-extended ~30d; `OzVerifier` `Withdraw` VK locked on-chain to prevent empty-proof drains), covered by `28/28` passing Rust unit and adversarial tests (`cargo test --workspace`), `4/4` Grumpkin curve unit tests (`npm test`), and `0` Clippy warnings.
 - **Live Blend Capital v2 Yield Integration** supplying idle `TreasuryVault` float and reading real-time redeemable balance and accrued yield directly from the Testnet Blend v2 pool.
 - **Live Delegated Smart Account Enforcement** (`EmployerSmartAccount::__check_auth → PayrollPolicy::enforce`) verified on-chain: recipient allowlisting on encrypted `PayrollToken::confidential_transfer` (Rule #1) and rolling cycle spend caps (`10,000 units`) + allowlisting on plaintext `XlmSac::transfer` (Rule #2).
-- **Client-Side Browser WASM Noir UltraHonk Prover (`web/src/workers/prover.worker.ts`) & `IncomeVerifier v2` (`/proof`)** generating 14,592-byte proofs locally on the user's device (zero server witness exposure, with automatic `POST /api/prove` serverless fallback) and verifying on-chain with KYB-verified employer provenance, anti-wash self-transfer rejection (`#3605`), latest receipt recency, 5 pre-populated SSR adversarial checks, and fail-closed JSON APIs (`/api/policy-check`, `/api/attestation`).
+- **Client-Side Browser WASM Noir UltraHonk Prover (`web/src/workers/prover.worker.ts`) & `IncomeVerifier v2` (`/proof`)** generating 14,592-byte proofs locally on the user's device (zero server witness exposure by default; explicit opt-in `POST /api/prove` serverless fallback button only if browser WASM fails) and verifying on-chain with KYB-verified employer provenance, anti-wash self-transfer rejection (`#3605`), latest receipt recency, 5 pre-populated SSR adversarial checks, and fail-closed JSON APIs (`/api/policy-check`, `/api/attestation`).
 - **Interactive Testnet Write Console (`/app`)** supporting `@stellar/varial-sdk` and 1-click in-memory Friendbot accounts for live `TreasuryVault::deposit_float` writes, permissionless `PayrollToken::confidential_transfer` receipt anchoring, and real-time `PayrollPolicy` checks.
 
 ### Current Limitations & Testnet Boundaries
 1. **Non-ZK UltraHonk Flavor & Public Addresses:** `IncomeVerifier v2` (`ultrahonk_soroban_verifier v0.1.1`) verifies the non-ZK UltraHonk flavor (`@noir-lang/noir_js@1.0.0-beta.9` + `@aztec/bb.js@0.87.0`, `{ keccak: true }`). Amount confidentiality relies on Grumpkin Pedersen commitments and circuit design; sender and recipient Stellar addresses remain public on-chain.
 2. **Fixed `N = 3` Proof Window:** `circuits/income_threshold/src/main.nr` proves 3 pay periods (`Periods 1–3`) out of the `4` anchored on-chain receipts (`C0`–`C3`) to keep browser WASM proof generation fast.
 3. **Testnet Asset & Blend v2 Utilization:** `TreasuryVault` wraps Native XLM SAC for Friendbot reproducibility and active Blend v2 Testnet liquidity (SEP-41 asset-agnostic for USDC on Mainnet). Live accrued yield reflects Testnet borrow utilization.
-4. **Verifier Boundary:** `IncomeVerifier v2` executes zero-bypass BN254 verification with employer KYB registry, anti-wash checks, and receipt recency; supporting Testnet `OzVerifier` sets `allow_unregistered_testnet: true` pending OpenZeppelin v0.8.0's confidential client prover SDK.
+4. **Verifier Boundary:** `IncomeVerifier v2` runs zero-bypass BN254 UltraHonk verification with employer KYB registry, anti-wash checks, and receipt recency. On Testnet, supporting `OzVerifier` currently bypasses `Transfer` proofs pending OpenZeppelin v0.8.0's confidential client prover SDK, while `Withdraw` is locked on-chain with a registered VK ([`d31adb75...ae5acc9`](https://stellar.expert/explorer/testnet/tx/d31adb75b2622d4d79520bc31048b609d10325c71247afc6c3422cbceae5acc9), [`evidence/phase10-withdraw-lock.json`](evidence/phase10-withdraw-lock.json)) to prevent empty-proof drains.
 5. **Phase 1 vs. Phase 4 Transfer Signers & Rule Boundaries:** Periods 1–3 (`C0`–`C2`, anchored to the verified `>= 6,000` attestation) were settled from the employer G-account during Phase 1, while Period #4 (`C3`, `a1523908...`) was authorized directly by `EmployerSmartAccount` under Rule #1. On encrypted `confidential_transfer` (Rule #1), `PayrollPolicy` enforces recipient allowlisting (since amounts are hidden in Grumpkin commitments), while rolling cycle spend caps (`10,000 units`) enforce on plaintext `transfer`/`deposit` calls (Rule #2). Admin-scoped vault operations (`deploy_idle_to_yield`, `recall_from_yield`, `fund_payroll_account`) are not exposed to external signers on the shared demo vault.
 6. **Mainnet v2 — Employer Treasury Exit Methods:** On Testnet, `TreasuryVault` exposes `deposit_float`, `deploy_idle_to_yield`, `recall_from_yield`, and `fund_payroll_account`, while admin `withdraw_float` / `withdraw_yield` exit methods are scoped for Mainnet v2.
+7. **Interactive Sandbox Funding & Blinding Delivery:** Interactive sandbox transfers fund via a public deposit immediately beforehand and do not yet deliver encrypted blinding factors out-of-band to recipients.
+8. **Permissionless `verify_income_proof` vs. Mainnet v2 Auth Split:** `IncomeVerifier v2`'s `verify_income_proof` is currently permissionless to keep `/proof` zero-wallet verifiable; Mainnet v2 splits read-only verification from an `employee.require_auth()`-gated attestation publish call.
 
 ---
 

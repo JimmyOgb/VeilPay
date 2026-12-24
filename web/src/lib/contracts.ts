@@ -47,7 +47,7 @@ export const DEPLOYED_CONTRACT_LIST = [
     key: "payrollPolicy" as const,
     name: "PayrollPolicy",
     category: "Core",
-    role: "OZ v0.8.0 rolling spend cap & recipient allowlist",
+    role: "OZ v0.8.0 allowlist (Rule #1 encrypted) & rolling 10k spend cap (Rule #2 plaintext)",
     id: VEILPAY_CONTRACTS.payrollPolicy,
   },
   {
@@ -75,7 +75,7 @@ export const DEPLOYED_CONTRACT_LIST = [
     key: "ozVerifier" as const,
     name: "OzVerifier",
     category: "OZ v0.8.0",
-    role: "Confidential transfer proof verifier (Testnet config)",
+    role: "Confidential verifier (Withdraw VK locked on-chain; Transfer open on Testnet)",
     id: VEILPAY_CONTRACTS.ozVerifier,
   },
   {

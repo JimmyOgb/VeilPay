@@ -871,6 +871,28 @@ export function InteractiveConsole() {
                     <div className="font-mono text-[11px] break-all">{paydayError}</div>
                   </div>
                 )}
+
+                <div className="rounded-sm border border-hairline bg-paper-sunk/60 p-3 text-[11px] text-ink-muted leading-relaxed space-y-1.5">
+                  <p>
+                    <strong className="text-ink">Sandbox privacy boundary:</strong> Interactive
+                    sandbox transfers fund via a public deposit immediately beforehand and do not
+                    yet deliver encrypted blinding factors out-of-band to recipients. On Testnet,{" "}
+                    <span className="font-mono">OzVerifier</span> currently bypasses{" "}
+                    <span className="font-mono">Transfer</span> proofs pending OpenZeppelin
+                    v0.8.0&apos;s client prover SDK, while{" "}
+                    <span className="font-mono">Withdraw</span> is locked with a registered VK to
+                    prevent empty-proof drains.
+                  </p>
+                  <p>
+                    <strong className="text-ink">Verifier permission boundary:</strong>{" "}
+                    <span className="font-mono">IncomeVerifier v2</span>&apos;s{" "}
+                    <span className="font-mono">verify_income_proof</span> is currently
+                    permissionless to keep <span className="font-mono">/proof</span> zero-wallet
+                    verifiable; Mainnet v2 splits read-only verification from an{" "}
+                    <span className="font-mono">employee.require_auth()</span>-gated attestation
+                    publish call.
+                  </p>
+                </div>
               </div>
             </div>
           )}

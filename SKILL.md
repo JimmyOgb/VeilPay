@@ -21,7 +21,7 @@ Use VeilPay's fail-closed JSON endpoints to verify whether a contractor payout s
 
 ## 1. Check Payroll Policy Guardrail (`GET /api/policy-check`)
 
-Simulates `PayrollPolicy::can_execute(smart_account, 1, recipient, amount)` live against Stellar Testnet RPC.
+Simulates `PayrollPolicy::can_execute(smart_account, 1, recipient, amount)` live against Stellar Testnet RPC. Note: in live enforcement, Rule #1 enforces recipient allowlisting on encrypted `PayrollToken::confidential_transfer`, while Rule #2 enforces rolling 10,000-unit spend caps on plaintext flows.
 
 ```bash
 # Allowed contractor within rolling cycle cap (returns allowed: true, status: "verified")

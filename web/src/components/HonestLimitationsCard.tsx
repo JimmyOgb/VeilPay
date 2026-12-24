@@ -13,8 +13,16 @@ export function HonestLimitationsCard() {
       body: "Runs on Native XLM SAC (7 decimals) so anyone can reproduce with Friendbot; live Blend v2 accrued yield reflects Testnet borrow utilization. Admin withdraw_float/withdraw_yield exits are scoped for Mainnet v2.",
     },
     {
-      title: "Verifier boundary",
-      body: "IncomeVerifier v2 runs zero-bypass BN254 UltraHonk verification with on-chain employer KYB registry, anti-wash checks, and receipt recency; supporting Testnet oz-verifier sets allow_unregistered_testnet: true pending OpenZeppelin v0.8.0's confidential client prover SDK.",
+      title: "Verifier boundary & Withdraw VK lock",
+      body: "Live Testnet contracts & real BN254 UltraHonk income proofs: IncomeVerifier v2 runs zero-bypass BN254 verification with employer KYB registry, anti-wash checks, and receipt recency. On Testnet, supporting OzVerifier currently bypasses Transfer proofs pending OpenZeppelin v0.8.0's client prover SDK, while Withdraw is locked with a registered VK to prevent empty-proof drains.",
+    },
+    {
+      title: "Interactive sandbox funding & blinding delivery",
+      body: "Interactive sandbox transfers fund via a public deposit immediately beforehand and do not yet deliver encrypted blinding factors out-of-band to recipients.",
+    },
+    {
+      title: "Permissionless IncomeVerifier v2 & Mainnet auth split",
+      body: "IncomeVerifier v2's verify_income_proof is currently permissionless to keep /proof zero-wallet verifiable; Mainnet v2 splits read-only verification from an employee.require_auth()-gated attestation publish call.",
     },
   ];
 

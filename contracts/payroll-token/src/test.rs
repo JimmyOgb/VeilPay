@@ -1,19 +1,22 @@
 extern crate std;
 
+use oz_verifier::{OzVerifier, OzVerifierClient};
 use soroban_sdk::{
     contract, contractimpl,
     testutils::Address as _,
-    token::StellarAssetClient,
+    token::{StellarAssetClient, TokenClient},
     xdr::ToXdr,
     Address, Bytes, BytesN, Env,
 };
 use stellar_confidential::{
     auditor::{storage as auditor_storage, ConfidentialAuditor},
     verifier::{CircuitType, ConfidentialVerifier},
-    RegisterData, RegisterPayload, TransferData, TransferPayload,
+    RegisterData, RegisterPayload, TransferData, TransferPayload, WithdrawData, WithdrawPayload,
 };
 
 use crate::{PayrollToken, PayrollTokenClient};
+
+const REAL_VK: &[u8] = include_bytes!("../../../circuits/income_threshold/fixtures/vk");
 
 const GRUMPKIN_G_BYTES: [u8; 64] = [
     0x08, 0x3e, 0x79, 0x11, 0xd8, 0x35, 0x09, 0x76, 0x29, 0xf0, 0x06, 0x75, 0x31, 0xfc, 0x15, 0xca,
@@ -198,4 +201,83 @@ fn adversarial_failed_proof_rolls_back_receipt_recording() {
     // Atomic rollback: no receipt may exist after a rejected proof
     assert_eq!(client.get_employee_period_count(&contractor), 0);
     assert_eq!(client.get_receipt(&contractor, &1), None);
+}
+
+fn make_empty_withdraw_data(e: &Env, salt: u8) -> Bytes {
+    let g = BytesN::from_array(e, &GRUMPKIN_G_BYTES);
+    WithdrawData {
+        payload: WithdrawPayload {
+            c_spend_new: g.clone(),
+            b_tilde: canonical_field(e, salt),
+            r_e_point: g,
+            sigma: canonical_field(e, salt + 1),
+            b_tilde_aud_s: canonical_field(e, salt + 2),
+            r_tilde_aud_s: canonical_field(e, salt + 3),
+        },
+        proof: Bytes::new(e),
+    }
+    .to_xdr(e)
+}
+
+#[test]
+fn exploit_regression_registered_withdraw_vk_blocks_empty_proof_drain() {
+    let e = Env::default();
+    e.mock_all_auths();
+    e.cost_estimate().budget().reset_unlimited();
+
+    let token_admin = Address::generate(&e);
+    let underlying = e.register_stellar_asset_contract_v2(token_admin).address();
+    let auditor_key = BytesN::from_array(&e, &GRUMPKIN_G_BYTES);
+    let auditor = e.register(TestAuditor, (auditor_key,));
+
+    // Deploy real OzVerifier with allow_unregistered_testnet = true (matching live Testnet)
+    let verifier_admin = Address::generate(&e);
+    let oz_verifier_id = e.register(OzVerifier, (verifier_admin.clone(), true));
+    let oz_verifier = OzVerifierClient::new(&e, &oz_verifier_id);
+
+    // Lock ONLY CircuitType::Withdraw with a real UltraHonk VK
+    oz_verifier.register_verification_key(
+        &CircuitType::Withdraw,
+        &Bytes::from_slice(&e, REAL_VK),
+        &verifier_admin,
+    );
+
+    let payroll_id = e.register(PayrollToken, (underlying.clone(), oz_verifier_id, auditor));
+    let payroll = PayrollTokenClient::new(&e, &payroll_id);
+
+    let victim = Address::generate(&e);
+    let attacker = Address::generate(&e);
+
+    payroll.register(&victim, &0, &make_register_data(&e));
+    payroll.register(&attacker, &0, &make_register_data(&e));
+
+    // Victim deposits 10,000 underlying tokens into PayrollToken
+    StellarAssetClient::new(&e, &underlying).mint(&victim, &10_000);
+    payroll.deposit(&victim, &victim, &10_000);
+    payroll.merge(&victim);
+
+    let underlying_token = TokenClient::new(&e, &underlying);
+    assert_eq!(underlying_token.balance(&payroll_id), 10_000);
+    assert_eq!(underlying_token.balance(&attacker), 0);
+
+    // Attacker attempts to drain victim's deposited pool via withdraw with an empty proof
+    let drain_res = payroll.try_withdraw(
+        &attacker,
+        &attacker,
+        &10_000,
+        &make_empty_withdraw_data(&e, 40),
+    );
+    assert!(
+        drain_res.is_err(),
+        "empty-proof withdraw must be rejected once Withdraw VK is registered"
+    );
+
+    // Zero funds drained from PayrollToken
+    assert_eq!(underlying_token.balance(&attacker), 0);
+    assert_eq!(underlying_token.balance(&payroll_id), 10_000);
+
+    // Meanwhile, unregistered Transfer continues working for Testnet interactive confidential_transfer
+    let c0 = hex_to_bytes64(&e, C0_HEX);
+    payroll.confidential_transfer(&victim, &attacker, &make_transfer_data(&e, c0, 50));
+    assert_eq!(payroll.get_employee_period_count(&attacker), 1);
 }

@@ -139,7 +139,7 @@ export function HomeClient({
       dimension: "Treasury guardrails",
       plain: "Single hot key can drain the entire balance to any address.",
       veilpay:
-        "OpenZeppelin v0.8.0 PayrollPolicy enforces rolling cycle caps and explicit contractor allowlists.",
+        "Rule #1 enforces recipient allowlisting on encrypted confidential_transfer; Rule #2 enforces rolling 10,000-unit spend caps on plaintext flows.",
     },
     {
       dimension: "Proof of income",
@@ -168,7 +168,7 @@ export function HomeClient({
     },
     {
       primitive: "OpenZeppelin v0.8.0 Smart Accounts & Policies",
-      role: "Enforces rolling payroll spending caps and an explicit contractor allowlist before funds can move.",
+      role: "Enforces explicit recipient allowlisting on encrypted confidential_transfer (Rule #1) and rolling 10,000-unit spend caps on plaintext flows (Rule #2) before funds can move.",
       ifRemoved:
         "A compromised payroll runner or bug could drain the entire treasury to an unknown address.",
       contract: "PayrollPolicy + SmartAccount",
@@ -358,8 +358,8 @@ export function HomeClient({
           <div className="p-4 flex flex-col justify-between gap-2 col-span-2 sm:col-span-1">
             <div className="eyebrow">Contract Tests</div>
             <div className="font-mono text-lg sm:text-xl font-semibold text-ink tabular-nums tnum">
-              <span className="tabular-nums tnum">27</span>
-              <span className="text-ink-muted">/27</span>{" "}
+              <span className="tabular-nums tnum">28</span>
+              <span className="text-ink-muted">/28</span>{" "}
               <span className="text-xs font-normal text-ink-muted">tests</span>
             </div>
             <div className="provenance truncate">cargo test --workspace</div>
@@ -438,7 +438,9 @@ export function HomeClient({
                 Plain public payroll vs. VeilPay
               </h2>
             </div>
-            <span className="provenance">settled on Stellar Testnet · zero mocks</span>
+            <span className="provenance">
+              Live Testnet contracts &amp; real BN254 UltraHonk income proofs
+            </span>
           </div>
 
           <div className="rounded-md border border-hairline bg-paper-raised">

@@ -1,0 +1,58 @@
+{
+  "phase": "phase10-withdraw-lock",
+  "recorded_at_utc": "2026-12-24T23:32:00Z",
+  "network": "testnet",
+  "rpc_url": "https://soroban-testnet.stellar.org",
+  "oz_verifier_contract_id": "CBD26QM3S5UQZO42RGRYEAC42OFSAIIOCBKY43NZJUTIWU3UYICC53MR",
+  "payroll_token_contract_id": "CBWXBEQTH3ZJXVU3F4NVZJKUJKSKYUDNMQ2OIE23KLCJ4ZCXVHPA3LBR",
+  "operator": "GBJRYBM6AV7CQCCWJTU5T3ZUYDUS5ZSQTPLUHMD5M3BM45ENR7C3IX6X",
+  "circuit_locked": {
+    "name": "CircuitType::Withdraw",
+    "enum_id": 1,
+    "vk_fixture": "circuits/income_threshold/fixtures/vk",
+    "vk_bytes_len": 1760
+  },
+  "circuit_kept_open_for_testnet_interactive_mode": {
+    "name": "CircuitType::Transfer",
+    "enum_id": 2,
+    "get_verification_key_result": "HostError: Error(Contract, #3401)"
+  },
+  "transactions": {
+    "register_verification_key_withdraw": {
+      "hash": "d31adb75b2622d4d79520bc31048b609d10325c71247afc6c3422cbceae5acc9",
+      "status": "SUCCESS",
+      "ledger": 6426285,
+      "explorer_url": "https://stellar.expert/explorer/testnet/tx/d31adb75b2622d4d79520bc31048b609d10325c71247afc6c3422cbceae5acc9"
+    },
+    "extend_oz_verifier_instance_ttl_518400": {
+      "hash": "01110a5953531c5b6c6e6327ab5426bb6f41561fd5bb30a114d300c8c75e6c75",
+      "new_live_until_ledger_seq": 6944707,
+      "explorer_url": "https://stellar.expert/explorer/testnet/tx/01110a5953531c5b6c6e6327ab5426bb6f41561fd5bb30a114d300c8c75e6c75"
+    }
+  },
+  "live_verification_simulations": {
+    "checked_at_ledger": 6426302,
+    "oz_verifier_get_vk_withdraw": {
+      "ok": true,
+      "bytes_len": 1760
+    },
+    "oz_verifier_get_vk_transfer": {
+      "ok": false,
+      "error": "HostError: Error(Contract, #3401)"
+    },
+    "oz_verifier_verify_proof_withdraw_empty": {
+      "ok": true,
+      "value": false
+    },
+    "oz_verifier_verify_proof_transfer_empty": {
+      "ok": true,
+      "value": true
+    },
+    "payroll_token_withdraw_empty_proof": {
+      "checked_at_ledger": 6426303,
+      "ok": false,
+      "error": "HostError: Error(Contract, #3506)",
+      "meaning": "ConfidentialTokenError::InvalidProof — empty-proof withdrawal drain blocked on-chain"
+    }
+  }
+}
