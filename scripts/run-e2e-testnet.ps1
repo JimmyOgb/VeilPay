@@ -76,6 +76,10 @@ $rVer = Invoke-StellarTx @("contract", "deploy", "--wasm", "target/wasm32v1-none
 $OzVerifierId = $rVer.ContractId
 Write-Host "  oz_verifier:      $OzVerifierId"
 
+# Lock CircuitType::Withdraw (1) immediately to prevent empty-proof pool drains while keeping Transfer (2) open on Testnet
+$txLockWithdraw = Invoke-StellarTx @("contract", "invoke", "--id", $OzVerifierId, "--source-account", $EmployerKey, "--network", $Network, "--send=yes", "--", "register_verification_key", "--circuit_type", "1", "--verification_key-file-path", "circuits/income_threshold/fixtures/vk", "--operator", $EmployerAddr)
+Write-Host "  oz_verifier lock Withdraw VK tx: $($txLockWithdraw.TxHash)"
+
 $rTok = Invoke-StellarTx @("contract", "deploy", "--wasm", "target/wasm32v1-none/release/payroll_token.wasm", "--source-account", $EmployerKey, "--network", $Network, "--", "--underlying_asset", $XlmSac, "--verifier", $OzVerifierId, "--auditor", $OzAuditorId)
 $PayrollTokenId = $rTok.ContractId
 Write-Host "  payroll_token:    $PayrollTokenId"
@@ -92,9 +96,16 @@ $rSA = Invoke-StellarTx @("contract", "deploy", "--wasm", "target/wasm32v1-none/
 $SmartAccountId = $rSA.ContractId
 Write-Host "  smart_account:    $SmartAccountId"
 
-$rInc = Invoke-StellarTx @("contract", "deploy", "--wasm", "target/wasm32v1-none/release/income_verifier.wasm", "--source-account", $EmployerKey, "--network", $Network, "--", "--vk-file-path", "circuits/income_threshold/target/vk", "--payroll_token", $PayrollTokenId)
+$rInc = Invoke-StellarTx @("contract", "deploy", "--wasm", "target/wasm32v1-none/release/income_verifier.wasm", "--source-account", $EmployerKey, "--network", $Network, "--", "--admin", $EmployerAddr, "--vk-file-path", "circuits/income_threshold/target/vk", "--payroll_token", $PayrollTokenId)
 $IncomeVerifierId = $rInc.ContractId
 Write-Host "  income_verifier:  $IncomeVerifierId"
+
+# Register verified KYB employers on IncomeVerifier v2 before verification checks
+$txRegKybEmp = Invoke-StellarTx @("contract", "invoke", "--id", $IncomeVerifierId, "--source-account", $EmployerKey, "--network", $Network, "--send=yes", "--", "register_employer", "--admin", $EmployerAddr, "--employer", $EmployerAddr, "--label", "Meridian Labs Global")
+Write-Host "  register_employer(G-acct) tx:    $($txRegKybEmp.TxHash)"
+
+$txRegKybSA = Invoke-StellarTx @("contract", "invoke", "--id", $IncomeVerifierId, "--source-account", $EmployerKey, "--network", $Network, "--send=yes", "--", "register_employer", "--admin", $EmployerAddr, "--employer", $SmartAccountId, "--label", "Meridian Labs Global")
+Write-Host "  register_employer(SmartAcct) tx: $($txRegKybSA.TxHash)"
 
 # Save deployments/testnet.json
 New-Item -ItemType Directory -Force -Path "deployments" | Out-Null
@@ -200,7 +211,10 @@ $evidenceObj = [ordered]@{
     contracts      = $deploymentsObj.contracts
     oz_v08_support = $deploymentsObj.oz_v08_support
     transactions   = [ordered]@{
-        step1_deposit_float        = $tx1Deposit.TxHash
+        lock_oz_verifier_withdraw_vk    = $txLockWithdraw.TxHash
+        register_employer_g_account     = $txRegKybEmp.TxHash
+        register_employer_smart_account = $txRegKybSA.TxHash
+        step1_deposit_float             = $tx1Deposit.TxHash
         step1_deploy_blend_v2      = $tx1Blend.TxHash
         step2_install_policy       = $tx2Policy.TxHash
         step3_register_employer    = $txRegEmp.TxHash
